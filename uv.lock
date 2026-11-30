@@ -651,14 +651,15 @@ wheels = [
 [[package]]
 name = "sentry-protos"
 version = "0.106.0"
-source = { registry = "https://pypi.devinfra.sentry.io/simple" }
+source = { registry = "https://sfw.security.sentry.io/pypi/simple" }
 dependencies = [
     { name = "grpc-stubs" },
     { name = "grpcio" },
     { name = "protobuf" },
 ]
+sdist = { url = "https://sfw.security.sentry.io/pypi/packages/41/bf/a9cf57df41263de060a6e682f20a4dc9b97c117804207cad34e5e4ad7de8/sentry_protos-0.106.0.tar.gz", hash = "sha256:5c1111e40914ece19d5526aaec5a2591e5c8c8e8ecc9aaa218d49d26ac975491", size = 281000, upload-time = "2026-11-06T15:09:44.859Z" }
 wheels = [
-    { url = "https://pypi.devinfra.sentry.io/wheels/sentry_protos-0.106.0-py3-none-any.whl", hash = "sha256:120a7845a82c63e100bcba88ee265a1964f1f648094f8513d2a6e1dcf40ab38e" },
+    { url = "https://sfw.security.sentry.io/pypi/packages/43/1f/ee409b51e26b087f416ddacc5d3970b5383171bf7f0079a3097f8bf31a7c/sentry_protos-0.106.0-py3-none-any.whl", hash = "sha256:120a7845a82c63e100bcba88ee265a1964f1f648094f8513d2a6e1dcf40ab38e", size = 875953, upload-time = "2026-11-06T15:09:43.397Z" },
 ]
 
 [[package]]
@@ -749,7 +750,7 @@ dev = [
     { name = "pytest", specifier = ">=9.0.3" },
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "sentry-devenv", specifier = ">=1.22.2" },
-    { name = "sentry-protos", specifier = ">=0.22.1" },
+    { name = "sentry-protos", specifier = ">=0.22.1", index = "https://sfw.security.sentry.io/pypi/simple" },
     { name = "types-protobuf", specifier = ">=5.27.0.20240626,<6.0.0" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20241230" },
 ]
@@ -815,7 +816,7 @@ requires-dist = [
     { name = "redis", specifier = ">=3.4.1" },
     { name = "redis-py-cluster", marker = "extra == 'cluster'", specifier = ">=2.1.0" },
     { name = "sentry-arroyo", specifier = ">=2.41.1" },
-    { name = "sentry-protos", specifier = ">=0.106.0" },
+    { name = "sentry-protos", specifier = ">=0.106.0", index = "https://sfw.security.sentry.io/pypi/simple" },
     { name = "sentry-sdk", extras = ["http2"], specifier = ">=2.73.0" },
     { name = "setuptools", marker = "extra == 'examples'", specifier = ">=80.0" },
     { name = "zstandard", specifier = ">=0.18.0" },
@@ -882,7 +883,7 @@ dev = [
     { name = "pytest", specifier = ">=8.3.3" },
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "sentry-devenv", specifier = ">=1.22.2" },
-    { name = "sentry-protos", specifier = ">=0.15.0" },
+    { name = "sentry-protos", specifier = ">=0.15.0", index = "https://sfw.security.sentry.io/pypi/simple" },
     { name = "types-protobuf", specifier = ">=5.27.0.20240626,<6.0.0" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20241230" },
 ]
