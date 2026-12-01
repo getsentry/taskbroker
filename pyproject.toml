@@ -31,6 +31,7 @@ environments = ["sys_platform == 'darwin' or sys_platform == 'linux'"]
 
 [tool.uv.sources]
 prek = { index = "sfw" }
+sentry-protos = { index = "sfw" }
 
 [[tool.uv.index]]
 name = "sentry-pypi"
