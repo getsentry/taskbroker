@@ -3,9 +3,8 @@ use std::time::{Duration, Instant};
 
 use sentry_arroyo::backends::kafka::config::KafkaConfig;
 use sentry_arroyo::backends::kafka::config_blob::ProducerSelector;
-use sentry_arroyo::backends::kafka::reloading_producer::{
-    ReloadConfig, ReloadError, ReloadingKafkaProducer,
-};
+use sentry_arroyo::backends::kafka::reload::{ReloadConfig, ReloadError};
+use sentry_arroyo::backends::kafka::reloading_producer::ReloadingKafkaProducer;
 use sentry_arroyo::backends::kafka::types::KafkaPayload;
 use sentry_arroyo::backends::{AsyncProducer, ProducerError};
 use sentry_arroyo::types::{Topic, TopicOrPartition};

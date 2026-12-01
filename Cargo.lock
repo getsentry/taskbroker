@@ -2996,9 +2996,9 @@ dependencies = [
 
 [[package]]
 name = "sentry_arroyo"
-version = "2.49.2"
+version = "2.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "264346ef3695c76f10f4cc4e6224f3d198ff3d9034280036f857b110f6ad9336"
+checksum = "299f6004415e07c407397a34cd7a4874b7846f928aaa4e37c30e09792b9d5f91"
 dependencies = [
  "async-stream",
  "chrono",

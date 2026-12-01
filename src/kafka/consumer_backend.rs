@@ -2,26 +2,37 @@ use std::collections::{BTreeSet, HashMap};
 use std::fmt::Debug;
 use std::sync::mpsc::{SyncSender, sync_channel};
 
-use anyhow::{Context, Error};
-use futures::Stream;
-use rdkafka::error::KafkaError;
-use rdkafka::{ClientConfig, TopicPartitionList};
 use sentry_arroyo::backends::kafka::async_consumer::{
     AsyncAssignmentCallbacks, AsyncKafkaConsumer, AsyncPartitionQueue,
 };
 use sentry_arroyo::backends::kafka::config::KafkaConfig;
+use sentry_arroyo::backends::kafka::config_blob::ConsumerSelector;
+use sentry_arroyo::backends::kafka::reload::ReloadConfig;
+use sentry_arroyo::backends::kafka::reloading_async_consumer::ReloadingAsyncKafkaConsumer;
 use sentry_arroyo::types::{Partition, Topic};
+
+use anyhow::{Context, Error, bail};
+use futures::Stream;
+use rdkafka::error::KafkaError;
+use rdkafka::{ClientConfig, TopicPartitionList};
 use tokio::sync::mpsc::UnboundedSender;
 use tracing::{info, warn};
 
 use super::consumer::{CommitClient, Event, KafkaMessage, MessageQueue};
 use super::message::MessageBackend;
 
+/// The Arroyo consumer taskbroker runs, chosen by `Config::use_reloading_consumer`.
+pub enum ConsumerBackend {
+    Arroyo(AsyncKafkaConsumer),
+    Reloading(ReloadingAsyncKafkaConsumer),
+}
+
 pub fn create_consumer(
     topics: &[&str],
     config: &ClientConfig,
     context: KafkaContext,
-) -> Result<AsyncKafkaConsumer, Error> {
+    use_reloading: bool,
+) -> Result<ConsumerBackend, Error> {
     let arroyo_config = KafkaConfig::new_config(
         vec![
             config
@@ -31,12 +42,27 @@ pub fn create_consumer(
         ],
         Some(config.config_map().clone()),
     );
+    if use_reloading {
+        let &[topic] = topics else {
+            bail!("Expected exactly one topic per consumer, got {topics:?}");
+        };
+        let group_id = config.get("group.id").context("Missing group.id")?;
+        return ReloadingAsyncKafkaConsumer::from_config(
+            arroyo_config,
+            ConsumerSelector::new(topic, "taskbroker", group_id),
+            ReloadConfig::default(),
+            context,
+        )
+        .map(ConsumerBackend::Reloading)
+        .context("Could not create reloading Arroyo consumer");
+    }
     let topics: Vec<_> = topics.iter().map(|topic| Topic::new(topic)).collect();
     AsyncKafkaConsumer::new(arroyo_config, &topics, context)
+        .map(ConsumerBackend::Arroyo)
         .context("Could not create Arroyo consumer")
 }
 
-impl CommitClient for AsyncKafkaConsumer {
+impl CommitClient for ConsumerBackend {
     fn store_offsets(&self, tpl: &TopicPartitionList) -> Result<(), Error> {
         let mut offsets = HashMap::with_capacity(tpl.count());
         for element in tpl.elements() {
@@ -50,9 +76,11 @@ impl CommitClient for AsyncKafkaConsumer {
                 offset,
             );
         }
-        // The inherent method, not this trait method.
-        AsyncKafkaConsumer::store_offsets(self, offsets)
-            .context("Arroyo consumer offset storage failed")
+        match self {
+            Self::Arroyo(consumer) => consumer.store_offsets(offsets),
+            Self::Reloading(consumer) => consumer.store_offsets(offsets),
+        }
+        .context("Arroyo consumer offset storage failed")
     }
 }
 
@@ -192,10 +220,11 @@ mod tests {
 
     use crate::kafka::consumer::{CommitClient, Event, KafkaMessage, MessageQueue};
 
-    use super::{KafkaContext, create_consumer};
+    use super::{ConsumerBackend, KafkaContext, create_consumer};
 
+    #[rstest::rstest]
     #[tokio::test]
-    async fn test_partition_receive_and_commit() {
+    async fn test_partition_receive_and_commit(#[values(false, true)] use_reloading: bool) {
         let cluster = MockCluster::new(1).unwrap();
         cluster.create_topic("test", 1, 1).unwrap();
         let mut config = ClientConfig::new();
@@ -223,6 +252,7 @@ mod tests {
                 &["test"],
                 &config,
                 KafkaContext::new(sender, "test".to_owned()),
+                use_reloading,
             )
             .unwrap(),
         );
@@ -249,7 +279,11 @@ mod tests {
             offsets.add_partition_offset("test", 0, next_offset)?;
             CommitClient::store_offsets(consumer.as_ref(), &offsets)?;
             let committer = consumer.clone();
-            task::spawn_blocking(move || committer.commit_consumer_state()).await??;
+            task::spawn_blocking(move || match committer.as_ref() {
+                ConsumerBackend::Arroyo(consumer) => consumer.commit_consumer_state(),
+                ConsumerBackend::Reloading(consumer) => consumer.commit_consumer_state(),
+            })
+            .await??;
             task::spawn_blocking(move || -> Result<(), Error> {
                 let observer: BaseConsumer = config.create()?;
                 let committed = observer.committed_offsets(offsets, Duration::from_secs(5))?;
@@ -272,7 +306,10 @@ mod tests {
     #[case::largest("largest")]
     #[case::end("end")]
     #[tokio::test]
-    async fn test_consumer_accepts_offset_reset_aliases(#[case] policy: &str) {
+    async fn test_consumer_accepts_offset_reset_aliases(
+        #[case] policy: &str,
+        #[values(false, true)] use_reloading: bool,
+    ) {
         let mut config = ClientConfig::new();
         config
             .set("bootstrap.servers", "127.0.0.1:1")
@@ -280,7 +317,7 @@ mod tests {
             .set("auto.offset.reset", policy);
         let (events, _) = mpsc::unbounded_channel();
         let context = KafkaContext::new(events, "test".to_owned());
-        let consumer = create_consumer(&["test"], &config, context)
+        let consumer = create_consumer(&["test"], &config, context, use_reloading)
             .unwrap_or_else(|error| panic!("{policy}: {error}"));
         tokio::task::spawn_blocking(move || drop(consumer))
             .await

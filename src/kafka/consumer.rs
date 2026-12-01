@@ -23,13 +23,12 @@ use tokio_util::sync::CancellationToken;
 
 use anyhow::{Error, anyhow};
 use futures::{Stream, StreamExt, future, pin_mut};
-use sentry_arroyo::backends::kafka::async_consumer::AsyncKafkaConsumer;
 use tracing::{debug, error, info, instrument};
 
 use crate::store::traits::ActivationStore;
 use crate::store::types::TopicPartition;
 
-use super::consumer_backend::{Assignment, KafkaContext, create_consumer};
+use super::consumer_backend::{Assignment, ConsumerBackend, KafkaContext, create_consumer};
 use super::message::MessageBackend;
 
 pub async fn start_no_consume_mode(
@@ -86,15 +85,21 @@ pub async fn start_no_consume_mode(
 pub async fn start_consumer(
     topics: &[&str],
     kafka_client_config: &ClientConfig,
+    use_reloading_consumer: bool,
     activation_store: Arc<dyn ActivationStore>,
-    spawn_actors: impl FnMut(Arc<AsyncKafkaConsumer>, Assignment) -> ActorHandles,
+    spawn_actors: impl FnMut(Arc<ConsumerBackend>, Assignment) -> ActorHandles,
 ) -> Result<(), Error> {
     let (event_sender, event_receiver) = unbounded_channel();
     // Metrics tag only. Ownership keys come per-topic from the assignment `tpl`,
     // never from this string — so a multi-topic consumer stays correct.
     let topics_tag = topics.join(",");
     let context = KafkaContext::new(event_sender.clone(), topics_tag.clone());
-    let consumer = Arc::new(create_consumer(topics, kafka_client_config, context)?);
+    let consumer = Arc::new(create_consumer(
+        topics,
+        kafka_client_config,
+        context,
+        use_reloading_consumer,
+    )?);
 
     handle_shutdown_signals(event_sender.clone());
     metrics::gauge!(
@@ -215,7 +220,7 @@ macro_rules! processing_strategy {
             reduce: $reduce_first:expr $(,$reduce_rest:expr)*,
         }
     ) => {{
-        |consumer: Arc<sentry_arroyo::backends::kafka::async_consumer::AsyncKafkaConsumer>,
+        |consumer: Arc<$crate::kafka::consumer_backend::ConsumerBackend>,
          assignment: $crate::kafka::consumer_backend::Assignment|
          -> $crate::kafka::consumer::ActorHandles {
             let start = std::time::Instant::now();
@@ -279,10 +284,10 @@ enum ConsumerState {
 
 #[instrument(skip_all)]
 pub async fn handle_events(
-    consumer: Arc<AsyncKafkaConsumer>,
+    consumer: Arc<ConsumerBackend>,
     events: UnboundedReceiver<(Event, SyncSender<()>)>,
     activation_store: Arc<dyn ActivationStore>,
-    mut spawn_actors: impl FnMut(Arc<AsyncKafkaConsumer>, Assignment) -> ActorHandles,
+    mut spawn_actors: impl FnMut(Arc<ConsumerBackend>, Assignment) -> ActorHandles,
     topics_tag: String,
 ) -> Result<(), anyhow::Error> {
     const CALLBACK_DURATION: Duration = Duration::from_secs(4);
