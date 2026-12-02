@@ -861,7 +861,7 @@ def child_process(
                         # Don't send it on every task as this codepath is relatively
                         # unoptimized on the broker side.
                         max_attempts=(
-                            task_func.retry._times + 1
+                            task_func.retry._times
                             if task_func.retry and next_state == TASK_ACTIVATION_STATUS_RETRY
                             else None
                         ),
