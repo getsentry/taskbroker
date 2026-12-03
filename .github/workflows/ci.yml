@@ -268,14 +268,8 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
 
   rebalance-integration-test:
-    name: Rebalance integration test${{ matrix.consumer_backend == 'reloading' && ' (reloading)' || '' }}
+    name: Rebalance integration test
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        consumer_backend: [arroyo, reloading]
-    env:
-      TASKBROKER_USE_RELOADING_CONSUMER: ${{ matrix.consumer_backend == 'reloading' }}
 
     steps:
       - uses: actions/checkout@ee0669bd1cc54295c223e0bb666b733df41de1c5 # v2
@@ -312,14 +306,8 @@ jobs:
           make test-rebalance
 
   worker-processing-integration-test:
-    name: Worker processing integration test${{ matrix.consumer_backend == 'reloading' && ' (reloading)' || '' }}
+    name: Worker processing integration test
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        consumer_backend: [arroyo, reloading]
-    env:
-      TASKBROKER_USE_RELOADING_CONSUMER: ${{ matrix.consumer_backend == 'reloading' }}
 
     steps:
       - uses: actions/checkout@ee0669bd1cc54295c223e0bb666b733df41de1c5 # v2
@@ -356,14 +344,8 @@ jobs:
           make test-worker-processing
 
   upkeep-retry-integration-test:
-    name: Upkeep retry integration test${{ matrix.consumer_backend == 'reloading' && ' (reloading)' || '' }}
+    name: Upkeep retry integration test
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        consumer_backend: [arroyo, reloading]
-    env:
-      TASKBROKER_USE_RELOADING_CONSUMER: ${{ matrix.consumer_backend == 'reloading' }}
 
     steps:
       - uses: actions/checkout@ee0669bd1cc54295c223e0bb666b733df41de1c5 # v2
@@ -400,14 +382,8 @@ jobs:
           make test-upkeep-retry
 
   upkeep-expiry-integration-test:
-    name: Upkeep expiry integration test${{ matrix.consumer_backend == 'reloading' && ' (reloading)' || '' }}
+    name: Upkeep expiry integration test
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        consumer_backend: [arroyo, reloading]
-    env:
-      TASKBROKER_USE_RELOADING_CONSUMER: ${{ matrix.consumer_backend == 'reloading' }}
 
     steps:
       - uses: actions/checkout@ee0669bd1cc54295c223e0bb666b733df41de1c5 # v2
@@ -482,14 +458,8 @@ jobs:
           make test-heartbeat
 
   upkeep-delay-integration-test:
-    name: Upkeep delay integration test${{ matrix.consumer_backend == 'reloading' && ' (reloading)' || '' }}
+    name: Upkeep delay integration test
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        consumer_backend: [arroyo, reloading]
-    env:
-      TASKBROKER_USE_RELOADING_CONSUMER: ${{ matrix.consumer_backend == 'reloading' }}
 
     steps:
       - uses: actions/checkout@ee0669bd1cc54295c223e0bb666b733df41de1c5 # v2
@@ -526,14 +496,8 @@ jobs:
           make test-upkeep-delay
 
   failed-tasks-integration-test:
-    name: Failed tasks integration test${{ matrix.consumer_backend == 'reloading' && ' (reloading)' || '' }}
+    name: Failed tasks integration test
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        consumer_backend: [arroyo, reloading]
-    env:
-      TASKBROKER_USE_RELOADING_CONSUMER: ${{ matrix.consumer_backend == 'reloading' }}
 
     steps:
       - uses: actions/checkout@ee0669bd1cc54295c223e0bb666b733df41de1c5 # v2
@@ -570,14 +534,8 @@ jobs:
           make test-failed-tasks
 
   multi-topic-integration-test:
-    name: Multi-topic integration test${{ matrix.consumer_backend == 'reloading' && ' (reloading)' || '' }}
+    name: Multi-topic integration test
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        consumer_backend: [arroyo, reloading]
-    env:
-      TASKBROKER_USE_RELOADING_CONSUMER: ${{ matrix.consumer_backend == 'reloading' }}
 
     steps:
       - uses: actions/checkout@ee0669bd1cc54295c223e0bb666b733df41de1c5 # v2
