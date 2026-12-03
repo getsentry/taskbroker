@@ -155,9 +155,6 @@ pub struct Config {
     /// The path to the runtime config file
     pub runtime_config_path: Option<String>,
 
-    /// Consume with Arroyo's reloading async consumer instead of its plain async consumer.
-    pub use_reloading_consumer: bool,
-
     /// The frequency at which upkeep tasks
     /// (discarding, retrying activations, etc.) are executed.
     pub upkeep_task_interval_ms: u64,
@@ -298,7 +295,6 @@ impl Default for Config {
             kafka_send_timeout_ms: 500,
             store: StoreConfig::default(),
             runtime_config_path: None,
-            use_reloading_consumer: false,
             upkeep_task_interval_ms: 1000,
             upkeep_deadline_reset_skip_after_startup_sec: 60,
             maintenance_task_interval_ms: 6000,
@@ -1096,7 +1092,6 @@ mod tests {
         assert_eq!(config.store.sqlite.vacuum_page_count, None);
         assert_eq!(config.canary_tasks, 0);
         assert!(config.worker_map.is_empty());
-        assert!(!config.use_reloading_consumer);
     }
 
     #[test]
@@ -1291,6 +1286,7 @@ mod tests {
             jail.set_env("TASKBROKER_DATABASE_ADAPTER", "postgres");
             jail.set_env("TASKBROKER_MAX_PROCESSING_ATTEMPTS", "5");
             jail.set_env("TASKBROKER_CANARY_TASKS", "2");
+            // Removed flag; deployed configs that still set it must keep parsing.
             jail.set_env("TASKBROKER_USE_RELOADING_CONSUMER", "true");
 
             let args = Args {
@@ -1302,7 +1298,6 @@ mod tests {
             assert_eq!(config.store.adapter, DatabaseAdapter::Postgres);
             assert_eq!(config.store.max_processing_attempts, 5);
             assert_eq!(config.canary_tasks, 2);
-            assert!(config.use_reloading_consumer);
 
             Ok(())
         });

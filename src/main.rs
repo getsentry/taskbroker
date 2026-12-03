@@ -191,7 +191,7 @@ async fn main() -> Result<(), Error> {
         if consumer_disabled {
             let handle = taskbroker::tokio::spawn(async move {
                 start_no_consume_mode(
-                    &[task_topic.as_str()],
+                    &task_topic,
                     &consumer_config.kafka_consumer_config_for(&task_topic),
                 )
                 .await
@@ -203,11 +203,9 @@ async fn main() -> Result<(), Error> {
         let handle = taskbroker::tokio::spawn(async move {
             // The consumer has an internal thread that listens for cancellations, so it doesn't need
             // an outer select here like the other tasks.
-            let topic_refs = [task_topic.as_str()];
             start_consumer(
-                &topic_refs,
+                &task_topic,
                 &consumer_config.kafka_consumer_config_for(&task_topic),
-                consumer_config.use_reloading_consumer,
                 consumer_store.clone(),
                 processing_strategy!({
                     err:
