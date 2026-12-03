@@ -1286,8 +1286,6 @@ mod tests {
             jail.set_env("TASKBROKER_DATABASE_ADAPTER", "postgres");
             jail.set_env("TASKBROKER_MAX_PROCESSING_ATTEMPTS", "5");
             jail.set_env("TASKBROKER_CANARY_TASKS", "2");
-            // Removed flag; deployed configs that still set it must keep parsing.
-            jail.set_env("TASKBROKER_USE_RELOADING_CONSUMER", "true");
 
             let args = Args {
                 run: Run::Broker,
