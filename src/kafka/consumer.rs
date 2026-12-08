@@ -21,7 +21,7 @@ use tokio_stream::wrappers::UnboundedReceiverStream;
 use tokio_util::either::Either;
 use tokio_util::sync::CancellationToken;
 
-use anyhow::{Error, anyhow};
+use anyhow::{Context, Error, anyhow};
 use futures::{Stream, StreamExt, future, pin_mut};
 use sentry_arroyo::backends::kafka::reloading_async_consumer::ReloadingAsyncKafkaConsumer;
 use tracing::{debug, error, info, instrument};
@@ -29,7 +29,10 @@ use tracing::{debug, error, info, instrument};
 use crate::store::traits::ActivationStore;
 use crate::store::types::TopicPartition;
 
-use super::consumer_backend::{Assignment, KafkaContext, create_consumer};
+use super::config_blob;
+use super::consumer_backend::{
+    Assignment, KafkaContext, create_consumer, create_consumer_from_blob,
+};
 use super::message::MessageBackend;
 
 pub async fn start_no_consume_mode(
@@ -91,7 +94,22 @@ pub async fn start_consumer(
     let (event_sender, event_receiver) = unbounded_channel();
     let topics_tag = topic.to_owned();
     let context = KafkaContext::new(event_sender.clone(), topics_tag.clone());
-    let consumer = Arc::new(create_consumer(topic, kafka_client_config, context)?);
+    let blob = config_blob::load()?;
+    let consumer = if let Some(blob) = &blob {
+        let group_id = kafka_client_config
+            .get("group.id")
+            .context("Missing group.id")?;
+        create_consumer_from_blob(topic, group_id, blob, context)?
+    } else {
+        create_consumer(topic, kafka_client_config, context)?
+    };
+    let consumer = Arc::new(consumer);
+    let blob_watcher = blob.map(|initial_blob| {
+        let watched = Arc::clone(&consumer);
+        config_blob::watch(initial_blob, move |new_blob| {
+            let _ = watched.push_config(new_blob);
+        })
+    });
 
     handle_shutdown_signals(event_sender.clone());
     metrics::gauge!(
@@ -100,14 +118,19 @@ pub async fn start_consumer(
         "application" => "taskbroker",
     )
     .set(0);
-    handle_events(
+    let result = handle_events(
         consumer.clone(),
         event_receiver,
         activation_store,
         spawn_actors,
         topics_tag,
     )
-    .await?;
+    .await;
+    if let Some(watcher) = blob_watcher {
+        watcher.abort();
+        let _ = watcher.await;
+    }
+    result?;
     // Dropping the consumer blocks while it closes, and Arroyo also makes its final commit then,
     // so keep it off the async workers.
     task::spawn_blocking(move || drop(consumer)).await?;

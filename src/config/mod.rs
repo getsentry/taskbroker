@@ -114,6 +114,11 @@ pub struct Config {
     /// Whether to create missing topics if they don't exist.
     pub create_missing_topics: bool,
 
+    /// Build Kafka consumers and producers from Arroyo's config blob, which
+    /// ops mounts at `/etc/sentry-options/values/ops-kafka/values.json`, and
+    /// push it to them every few seconds.
+    pub use_config_blob: bool,
+
     /// The kafka topic to publish dead letter messages on.
     /// Still valid in the new format: it names the produce-only topic in
     /// kafka_topics whose cluster the deadletter producer connects to.
@@ -285,6 +290,7 @@ impl Default for Config {
             default_metrics_tags: Default::default(),
             kafka_long_topic: "taskworker-long".to_owned(),
             create_missing_topics: false,
+            use_config_blob: false,
             kafka_deadletter_topic: "taskworker-dlq".to_owned(),
             kafka_retry_topic: None,
             default_topic_partitions: 1,
