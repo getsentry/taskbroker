@@ -2,8 +2,8 @@
 //! values of the `ops-kafka` sentry-options namespace.
 
 use std::fs;
-use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use anyhow::{Context, Error};
@@ -11,27 +11,23 @@ use serde_json::Value;
 use tokio::task::JoinHandle;
 use tracing::{info, warn};
 
-const BLOB_PATH: &str = "/etc/sentry-options/values/ops-kafka/values.json";
-
 const POLL_INTERVAL: Duration = Duration::from_secs(5);
 
-static ENABLED: AtomicBool = AtomicBool::new(false);
+/// The file the blob is read from, set once [`init`] has read it successfully.
+static BLOB_PATH: OnceLock<PathBuf> = OnceLock::new();
 
-pub fn init() -> Result<(), Error> {
-    read(Path::new(BLOB_PATH))?;
-    ENABLED.store(true, Ordering::Relaxed);
+pub fn init(path: &str) -> Result<(), Error> {
+    read(Path::new(path))?;
     info!(
-        path = BLOB_PATH,
+        path,
         "Kafka consumers and producers use the Arroyo config blob"
     );
+    let _ = BLOB_PATH.set(PathBuf::from(path));
     Ok(())
 }
 
 pub fn load() -> Result<Option<Vec<u8>>, Error> {
-    ENABLED
-        .load(Ordering::Relaxed)
-        .then(|| read(Path::new(BLOB_PATH)))
-        .transpose()
+    BLOB_PATH.get().map(|path| read(path)).transpose()
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, Error> {

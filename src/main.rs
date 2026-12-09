@@ -75,8 +75,8 @@ async fn main() -> Result<(), Error> {
         return config.store.adapter.migrate(&config).await;
     }
 
-    if config.use_config_blob {
-        config_blob::init()?;
+    if let Some(path) = &config.kafka_config_blob_path {
+        config_blob::init(path)?;
     }
 
     let store: Arc<dyn ActivationStore> = match config.store.adapter {
