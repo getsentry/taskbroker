@@ -608,3 +608,20 @@ jobs:
       - name: Run push mode postgres integration test
         run: |
           make test-push-postgres
+
+  # The one check that branch protection and GoCD wait on. It passes when every
+  # job in `needs` passed or was skipped, so neither has to name individual
+  # jobs or matrix legs. `needs` lists the upstream jobs too: when one of them
+  # fails, the jobs after it are skipped, not failed.
+  required-checks:
+    name: Required checks
+    needs: [lint, test, rebalance-integration-test, worker-processing-integration-test, upkeep-retry-integration-test, upkeep-expiry-integration-test, heartbeat-integration-test, upkeep-delay-integration-test, failed-tasks-integration-test, multi-topic-integration-test, push-postgres-integration-test]
+    # Run even when a dependency fails, which would otherwise skip this job.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - name: Check for failures
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
