@@ -37,6 +37,11 @@ validator = { version = "0.20.0", features = ["derive"] }
 prost-types = "0.14"
 rand = "0.8.5"
 rdkafka = { version = "0.37.0", features = ["cmake-build", "ssl"] }
+# Not used directly: pins the librdkafka that rdkafka builds to 2.10.0. From 2.12.0 a client can
+# lose all of its brokers for good when a fenced KRaft broker answers a Metadata request with no
+# brokers, and the consumer then never rejoins its group:
+# https://github.com/confluentinc/librdkafka/issues/5301
+rdkafka-sys = "=4.9.0"
 sentry_arroyo = { version = "=2.52.0", features = ["ssl"] }
 rmp-serde = "1.3"
 sentry = { version = "0.41.0", default-features = false, features = [
