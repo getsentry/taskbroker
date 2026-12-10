@@ -3,20 +3,35 @@ use std::time::{Duration, Instant};
 
 use sentry_arroyo::backends::kafka::config::KafkaConfig;
 use sentry_arroyo::backends::kafka::config_blob::ProducerSelector;
-use sentry_arroyo::backends::kafka::reload::{ReloadConfig, ReloadError};
+use sentry_arroyo::backends::kafka::reload::ReloadConfig;
 use sentry_arroyo::backends::kafka::reloading_producer::ReloadingKafkaProducer;
 use sentry_arroyo::backends::kafka::types::KafkaPayload;
 use sentry_arroyo::backends::{AsyncProducer, ProducerError};
 use sentry_arroyo::types::{Topic, TopicOrPartition};
 
+use anyhow::Error;
 use rdkafka::ClientConfig;
 use rdkafka::error::{KafkaError, RDKafkaErrorCode};
+use tokio::task::JoinHandle;
+
+use super::config_blob;
 
 /// An Arroyo producer with bounded retries when the local queue is full.
 pub struct KafkaProducer {
     /// One per topic, so each follows its own entry in the shared Kafka config.
     producers: HashMap<String, ReloadingKafkaProducer>,
     queue_timeout: Duration,
+    /// Feeds config blob changes to the producers.
+    blob_watcher: Option<JoinHandle<()>>,
+}
+
+impl Drop for KafkaProducer {
+    fn drop(&mut self) {
+        // The watcher holds clones of the producers, which would keep them alive.
+        if let Some(watcher) = &self.blob_watcher {
+            watcher.abort();
+        }
+    }
 }
 
 impl KafkaProducer {
@@ -24,7 +39,8 @@ impl KafkaProducer {
         config: ClientConfig,
         topics: &[&str],
         queue_timeout: Duration,
-    ) -> Result<Self, ReloadError> {
+    ) -> Result<Self, Error> {
+        let blob = config_blob::load()?;
         let bootstrap_servers = config
             .get("bootstrap.servers")
             .expect("producer config always sets bootstrap.servers")
@@ -43,17 +59,36 @@ impl KafkaProducer {
                 ignore_key_ordering: true,
                 ..ReloadConfig::default()
             };
-            let producer = ReloadingKafkaProducer::from_config(
-                arroyo_config.clone(),
-                ProducerSelector::new(*topic, "taskbroker"),
-                settings,
-            )?;
+            let producer = if let Some(blob) = &blob {
+                ReloadingKafkaProducer::new(
+                    blob,
+                    ProducerSelector::new(*topic, "taskbroker"),
+                    settings,
+                )?
+            } else {
+                ReloadingKafkaProducer::from_config(
+                    arroyo_config.clone(),
+                    ProducerSelector::new(*topic, "taskbroker"),
+                    settings,
+                )?
+            };
             producers.insert(topic.to_string(), producer);
         }
+
+        let blob_watcher = blob.map(|initial_blob| {
+            let watched: Vec<_> = producers.values().cloned().collect();
+            config_blob::watch(initial_blob, move |new_blob| {
+                for producer in &watched {
+                    // Arroyo reports a blob it rejects and keeps the running config.
+                    let _ = producer.push_config(new_blob);
+                }
+            })
+        });
 
         Ok(Self {
             producers,
             queue_timeout,
+            blob_watcher,
         })
     }
 

@@ -45,6 +45,21 @@ pub fn create_consumer(
     .context("Could not create Arroyo consumer")
 }
 
+pub fn create_consumer_from_blob(
+    topic: &str,
+    group_id: &str,
+    blob: &[u8],
+    context: KafkaContext,
+) -> Result<ReloadingAsyncKafkaConsumer, Error> {
+    ReloadingAsyncKafkaConsumer::new(
+        blob,
+        ConsumerSelector::new(topic, "taskbroker", group_id),
+        ReloadConfig::default(),
+        context,
+    )
+    .context("Could not create Arroyo consumer")
+}
+
 impl CommitClient for ReloadingAsyncKafkaConsumer {
     fn store_offsets(&self, tpl: &TopicPartitionList) -> Result<(), Error> {
         let mut offsets = HashMap::with_capacity(tpl.count());
@@ -192,6 +207,8 @@ mod tests {
     use rdkafka::producer::{FutureProducer, FutureRecord};
     use rdkafka::{ClientConfig, Offset, TopicPartitionList};
 
+    use sentry_arroyo::backends::kafka::reload::ReloadOutcome;
+
     use anyhow::{Context, Error, ensure};
     use futures::{StreamExt, pin_mut};
     use tokio::sync::mpsc;
@@ -200,7 +217,7 @@ mod tests {
 
     use crate::kafka::consumer::{CommitClient, Event, KafkaMessage, MessageQueue};
 
-    use super::{KafkaContext, create_consumer};
+    use super::{KafkaContext, create_consumer, create_consumer_from_blob};
 
     #[tokio::test]
     async fn test_partition_receive_and_commit() {
@@ -293,5 +310,85 @@ mod tests {
         tokio::task::spawn_blocking(move || drop(consumer))
             .await
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_consumer_from_config_blob() {
+        let blob = br#"{
+            "clusters": {"small": {"config": {"bootstrap.servers": "127.0.0.1:1"}}},
+            "topics": {"test": {"physical_topics": [{"cluster": "small"}]}}
+        }"#;
+        let context = || KafkaContext::new(mpsc::unbounded_channel().0, "test".to_owned());
+
+        let consumer = create_consumer_from_blob("test", "test-config-blob", blob, context());
+        let consumer = consumer.unwrap();
+        tokio::task::spawn_blocking(move || drop(consumer))
+            .await
+            .unwrap();
+        assert!(create_consumer_from_blob("unknown", "test-config-blob", blob, context()).is_err());
+    }
+
+    #[tokio::test]
+    async fn test_config_blob_change_swaps_consumer() {
+        let cluster = MockCluster::new(1).unwrap();
+        cluster.create_topic("test", 1, 1).unwrap();
+        let blob = |session_timeout_ms: &str| {
+            format!(
+                r#"{{
+                    "clusters": {{"small": {{"config": {{"bootstrap.servers": "{}"}}}}}},
+                    "topics": {{"test": {{
+                        "physical_topics": [{{"cluster": "small"}}],
+                        "consumer_config": {{"session.timeout.ms": "{session_timeout_ms}"}}
+                    }}}}
+                }}"#,
+                cluster.bootstrap_servers()
+            )
+            .into_bytes()
+        };
+
+        let (sender, mut events) = mpsc::unbounded_channel();
+        let consumer = Arc::new(
+            create_consumer_from_blob(
+                "test",
+                "test-config-blob-reload",
+                &blob("6000"),
+                KafkaContext::new(sender, "test".to_owned()),
+            )
+            .unwrap(),
+        );
+        let result = timeout(Duration::from_secs(60), async {
+            let (event, rendezvous) = events.recv().await.context("Missing assignment")?;
+            let Event::Assign(assignment) = event else {
+                anyhow::bail!("Expected assignment, got {event:?}");
+            };
+            drop(rendezvous);
+
+            // The same blob changes nothing, a different one replaces the consumer.
+            ensure!(consumer.push_config(&blob("6000"))? == ReloadOutcome::Unchanged);
+            ensure!(consumer.push_config(&blob("7000"))? == ReloadOutcome::Accepted);
+
+            let (event, rendezvous) = events.recv().await.context("Missing revocation")?;
+            ensure!(
+                matches!(event, Event::Revoke(_)),
+                "Expected revocation, got {event:?}"
+            );
+            drop(assignment);
+            drop(rendezvous);
+
+            let (event, rendezvous) = events.recv().await.context("Missing new assignment")?;
+            ensure!(
+                matches!(event, Event::Assign(_)),
+                "Expected assignment, got {event:?}"
+            );
+            drop(rendezvous);
+            ensure!(consumer.generation() == 1);
+            Ok(())
+        })
+        .await;
+
+        // Dropping the consumer revokes its partitions, which would wait on `events` forever.
+        drop(events);
+        task::spawn_blocking(move || drop(consumer)).await.unwrap();
+        result.unwrap().unwrap();
     }
 }

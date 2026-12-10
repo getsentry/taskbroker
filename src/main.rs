@@ -25,6 +25,7 @@ use taskbroker::grpc::server::{TaskbrokerServer, flush_updates};
 use taskbroker::kafka::activation_batcher::{ActivationBatcher, ActivationBatcherConfig};
 use taskbroker::kafka::activation_writer::{ActivationWriter, ActivationWriterConfig};
 use taskbroker::kafka::admin::create_missing_topics;
+use taskbroker::kafka::config_blob;
 use taskbroker::kafka::consumer::{start_consumer, start_no_consume_mode};
 use taskbroker::kafka::deserialize::{self, DeserializeConfig};
 use taskbroker::kafka::os_stream_writer::{OsStream, OsStreamWriter};
@@ -72,6 +73,10 @@ async fn main() -> Result<(), Error> {
 
     if args.run == Run::Migrations {
         return config.store.adapter.migrate(&config).await;
+    }
+
+    if let Some(path) = &config.kafka_config_blob_path {
+        config_blob::init(path)?;
     }
 
     let store: Arc<dyn ActivationStore> = match config.store.adapter {

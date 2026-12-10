@@ -1,7 +1,9 @@
+import json
 import signal
 import subprocess
 import time
 
+import pytest
 import yaml
 
 from integration_tests.helpers import (
@@ -17,7 +19,8 @@ from integration_tests.helpers import (
 TEST_OUTPUT_PATH = TESTS_OUTPUT_ROOT / "test_multi_topic"
 
 
-def test_multi_topic_consumption() -> None:
+@pytest.mark.parametrize("use_config_blob", [False, True])
+def test_multi_topic_consumption(use_config_blob: bool) -> None:
     """
     Verify that a single taskbroker configured (new `kafka_topics` format) with
     two consumable topics consumes from BOTH into its one sqlite store.
@@ -25,6 +28,9 @@ def test_multi_topic_consumption() -> None:
     Each consumed topic gets its own rdkafka consumer (own group.id); both
     pipelines write to the shared store. We produce N messages to each of two
     topics and assert the broker ends up with 2*N tasks in sqlite.
+
+    With `use_config_blob` the Kafka clients are built from an Arroyo config
+    blob instead of `kafka_clusters`.
     """
     num_messages_per_topic = 1_000
     num_partitions = 4
@@ -58,7 +64,9 @@ def test_multi_topic_consumption() -> None:
         "kafka_deadletter_topic": dlq_topic,
         "kafka_retry_topic": retry_topic,
         "kafka_clusters": {
-            "default": {"address": "127.0.0.1:9092"},
+            # In blob mode this address is dead, so tasks only arrive if the
+            # clients were built from the blob.
+            "default": {"address": "127.0.0.1:1" if use_config_blob else "127.0.0.1:9092"},
         },
         "kafka_topics": {
             topic_a: {"cluster": "default", "consumer_group": f"{topic_a}-grp"},
@@ -75,6 +83,25 @@ def test_multi_topic_consumption() -> None:
             },
         },
     }
+
+    if use_config_blob:
+        # The blob needs every topic a client is built for, which includes the
+        # default `kafka_long_topic`.
+        blob_topics = (topic_a, topic_b, retry_topic, dlq_topic, "taskworker-long")
+        blob = {
+            "clusters": {"default": {"config": {"bootstrap.servers": "127.0.0.1:9092"}}},
+            "topics": {
+                topic: {
+                    "physical_topics": [{"cluster": "default"}],
+                    "consumer_config": {"auto.offset.reset": "earliest"},
+                }
+                for topic in blob_topics
+            },
+        }
+        blob_path = str(TEST_OUTPUT_PATH / f"config_blob_{curr_time}.json")
+        with open(blob_path, "w") as f:
+            json.dump({"options": {"config_blob": blob}}, f)
+        config_dict["kafka_config_blob_path"] = blob_path
 
     config_path = str(TEST_OUTPUT_PATH / config_filename)
     with open(config_path, "w") as f:

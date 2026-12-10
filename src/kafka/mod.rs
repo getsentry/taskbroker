@@ -1,6 +1,7 @@
 pub mod activation_batcher;
 pub mod activation_writer;
 pub mod admin;
+pub mod config_blob;
 pub mod consumer;
 pub mod consumer_backend;
 pub mod deserialize;
