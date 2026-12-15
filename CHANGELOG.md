@@ -1,4 +1,27 @@
 # Changelog
+## 26.12.0
+
+### New Features ✨
+
+#### Kafka
+
+- Enable support for zstd by @elramen in [#886](https://github.com/getsentry/taskbroker/pull/886)
+- Add kafka_config_blob_path to build clients from the Arroyo config blob by @lvthanh03 in [#884](https://github.com/getsentry/taskbroker/pull/884)
+
+#### Other
+
+- (consumer) Add config to use Arroyo's reloading consumer by @lvthanh03 in [#879](https://github.com/getsentry/taskbroker/pull/879)
+
+### Bug Fixes 🐛
+
+- (client) Send Retry times as max_attempts on retry by @untitaker with @sentry-junior in [#882](https://github.com/getsentry/taskbroker/pull/882)
+
+### Internal Changes 🔧
+
+- (consumer) Make ReloadingAsyncKafkaConsumer default by @lvthanh03 in [#883](https://github.com/getsentry/taskbroker/pull/883)
+- (dev) Replace pre-commit with prek by @joshuarli in [#875](https://github.com/getsentry/taskbroker/pull/875)
+- (release) Bump craft to 3.9.0 and update config by @BYK with @sentry-junior in [#842](https://github.com/getsentry/taskbroker/pull/842)
+
 ## 26.10.1
 
 ### Internal Changes 🔧
