@@ -793,6 +793,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "sentry-devenv" },
+    { name = "setuptools" },
     { name = "time-machine" },
     { name = "types-protobuf" },
 ]
@@ -830,6 +831,7 @@ dev = [
     { name = "pytest", specifier = ">=8.3.3" },
     { name = "pytest-cov", specifier = ">=4.0.0" },
     { name = "sentry-devenv", specifier = ">=1.22.2" },
+    { name = "setuptools", specifier = ">=80.10.2" },
     { name = "time-machine", specifier = ">=2.16.0" },
     { name = "types-protobuf", specifier = ">=5.27.0.20240626,<6.0.0" },
 ]
