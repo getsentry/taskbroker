@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from taskbroker_client import metrics as metrics_module
 from taskbroker_client.metrics import DatadogMetrics
 
 
@@ -128,17 +129,17 @@ def test_timer_emits_on_exception() -> None:
     assert isinstance(client.timing.call_args.args[1], float)
 
 
-def test_track_memory_usage() -> None:
+def test_track_memory_usage(monkeypatch: pytest.MonkeyPatch) -> None:
+    rss_samples = iter([1000, 1500])
+    monkeypatch.setattr(metrics_module, "_rss_bytes", lambda: next(rss_samples))
     metrics, client = make_metrics()
     with metrics.track_memory_usage("taskworker.mem"):
-        var = "a" * 1000000
-        var += "b"
+        pass
 
     client.distribution.assert_called_once()
     args, _ = client.distribution.call_args
     assert args[0] == "taskworker.mem"
-    assert isinstance(args[1], int)
-    assert args[1] > 0
+    assert args[1] == 500
 
 
 def test_track_memory_usage_prefixed() -> None:

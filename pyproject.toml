@@ -3,7 +3,7 @@ name = "taskbroker"
 # we only have this here to make uv happy
 # we use uv for dependency management, not packaging
 version = "0.0.0"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 
 [dependency-groups]
 dev = [
@@ -78,7 +78,7 @@ ignore_missing_imports = true
 [tool.black]
 # File filtering is taken care of in pre-commit.
 line-length = 100
-target-version = ['py311']
+target-version = ['py313']
 
 [tool.isort]
 profile = "black"
