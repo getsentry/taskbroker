@@ -20,8 +20,10 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "devservices>=1.2.1",
+    "devservices>=1.6.1",
     "sentry-devenv>=1.22.2",
+    # redis<4 imports distutils, which Python 3.12 removed. setuptools provides it.
+    "setuptools>=80.10.2",
     "black==26.10.1",
     "prek>=0.5.10",
     "pytest>=8.3.3",
