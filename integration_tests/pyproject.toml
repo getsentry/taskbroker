@@ -7,7 +7,7 @@ version = "0.0.0"
 [dependency-groups]
 dev = [
     "black==26.10.1",
-    "devservices>=1.6.0",
+    "devservices>=1.6.1",
     "prek>=0.5.10",
     "pytest>=8.3.3",
     "sentry-devenv>=1.22.2",
