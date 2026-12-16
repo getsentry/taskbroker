@@ -134,7 +134,12 @@ def task_that_produces(
     def producer_factory() -> KafkaProducer:
         return KafkaProducer({"bootstrap.servers": bootstrap_servers})
 
-    producer = FutureTrackingProducer("test.producer", producer_factory)
+    # arroyo's CloseableProducerProtocol names the first produce() parameter `dest`,
+    # and KafkaProducer.produce names it `destination`.
+    producer = FutureTrackingProducer(
+        "test.producer",
+        producer_factory,  # ty: ignore[invalid-argument-type]
+    )
     production_count = random.randint(1, 50) if random_count else production_count
     for i in range(production_count):
         logger.debug(f"Producing message {i} onto topic {destination_topic}...")

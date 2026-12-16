@@ -92,7 +92,9 @@ def manage_taskworker(
             next_task = worker.process_task(task)
             failed_tasks += 1
 
-    except Exception as e:
+    # Worker thread boundary: report the crash and stop this worker; the test
+    # then fails on the tasks it did not process.
+    except Exception as e:  # noqa: BLE001
         print(f"[taskworker_0]: Worker process crashed: {e}")
         return
 
@@ -336,7 +338,7 @@ Running test with the following configuration:
         taskbroker_thread.join()
         worker_thread.join()
     except Exception as e:
-        raise Exception(f"Error running taskbroker: {e}")
+        raise Exception(f"Error running taskbroker: {e}") from e
 
     if not tasks_written_event.is_set():
         pytest.fail("Not all messages were written to sqlite.")

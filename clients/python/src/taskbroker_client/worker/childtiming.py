@@ -57,7 +57,7 @@ def new_slot(
     `RawArray` zeroes what it returns, so a recycled block never carries the
     previous child's totals into its replacement.
     """
-    return mp_context.RawArray("d", SLOT_WIDTH)
+    return mp_context.RawArray(ctypes.c_double, SLOT_WIDTH)
 
 
 @dataclass(frozen=True)
@@ -211,9 +211,9 @@ class ChildTimeAccounting:
             if version % 2.0:
                 continue
 
-            busy = shm[SLOT_BUSY_TOTAL]
-            wait = shm[SLOT_WAIT_TOTAL]
-            start = shm[SLOT_SEGMENT_START]
+            busy = float(shm[SLOT_BUSY_TOTAL])
+            wait = float(shm[SLOT_WAIT_TOTAL])
+            start = float(shm[SLOT_SEGMENT_START])
             kind = shm[SLOT_SEGMENT_KIND]
 
             if shm[SLOT_VERSION] != version:

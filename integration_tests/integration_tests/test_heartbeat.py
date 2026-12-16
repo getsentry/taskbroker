@@ -57,7 +57,7 @@ def task_state(config: TaskbrokerConfig, task_id: str) -> tuple[str, int]:
         ).fetchone()
     finally:
         con.close()
-    return status, attempts
+    return str(status), int(attempts)
 
 
 def test_heartbeat() -> None:

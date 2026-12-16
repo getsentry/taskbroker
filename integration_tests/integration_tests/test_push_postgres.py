@@ -116,12 +116,12 @@ def build_push_config(
 
 
 def start_broker(config_path: str, log_path: str) -> "subprocess.Popen[bytes]":
-    log_file = open(log_path, "a")
-    process = subprocess.Popen(
-        [str(TASKBROKER_BIN), "-c", config_path],
-        stderr=subprocess.STDOUT,
-        stdout=log_file,
-    )
+    with open(log_path, "a") as log_file:
+        process = subprocess.Popen(
+            [str(TASKBROKER_BIN), "-c", config_path],
+            stderr=subprocess.STDOUT,
+            stdout=log_file,
+        )
     time.sleep(3)  # give the broker time to connect to the worker and start consuming
     return process
 

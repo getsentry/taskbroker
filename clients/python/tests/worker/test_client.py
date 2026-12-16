@@ -190,16 +190,19 @@ def test_health_check_is_debounced() -> None:
             metrics=NoOpMetricsBackend(),
             health_check_settings=HealthCheckSettings(health_check_path, 1),
         )
-        client._health_check_settings.file_path = Mock()  # type: ignore[union-attr]
+        health_check_settings = client._health_check_settings
+        assert health_check_settings is not None
+        file_path = Mock()
+        health_check_settings.file_path = file_path
 
         _ = client.get_task()
         _ = client.get_task()
-        assert client._health_check_settings.file_path.touch.call_count == 1  # type: ignore[union-attr]
+        assert file_path.touch.call_count == 1
 
         with patch("taskbroker_client.worker.client.time") as mock_time:
             mock_time.time.return_value = time.time() + 1
             _ = client.get_task()
-            assert client._health_check_settings.file_path.touch.call_count == 2  # type: ignore[union-attr]
+            assert file_path.touch.call_count == 2
 
 
 def test_get_task_ok() -> None:
@@ -544,7 +547,7 @@ def test_update_task_writes_to_health_check_file() -> None:
 
 def test_update_task_ok_with_next() -> None:
     def update_task_response(request: SetTaskStatusRequest) -> SetTaskStatusResponse:
-        assert request.fetch_next_task
+        assert request.HasField("fetch_next_task")
         assert request.fetch_next_task.application == "sentry"
         assert request.fetch_next_task.namespace == ""
 

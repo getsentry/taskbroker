@@ -312,7 +312,8 @@ class Task(Generic[P, R]):
                     f"Task '{self.name}' has pass_headers=True, but 'headers' was passed in kwargs. "
                     "The 'headers' parameter is injected by the worker and cannot be passed by the caller."
                 )
-            self._func(*args, headers={}, **kwargs)  # type: ignore[arg-type]
+            func: Callable[..., R] = self._func
+            func(*args, headers={}, **kwargs)
         else:
             self._func(*args, **kwargs)
 

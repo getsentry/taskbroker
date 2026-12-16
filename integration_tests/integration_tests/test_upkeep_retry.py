@@ -124,7 +124,9 @@ def manage_taskworker(
                 )
             else:
                 next_task = worker.complete_task(task)
-    except Exception as e:
+    # Worker thread boundary: report the crash and stop this worker; the test
+    # then fails on the tasks it did not process.
+    except Exception as e:  # noqa: BLE001
         print(f"[taskworker_{worker_id}]: Worker process crashed: {e}")
         return
 
@@ -184,7 +186,7 @@ def manage_taskbroker(
         try:
             return_code = process.wait(timeout=10)
             assert return_code == 0
-        except Exception:
+        except (subprocess.TimeoutExpired, AssertionError):
             process.kill()
 
 
@@ -325,7 +327,7 @@ Running test with the following configuration:
         for t in worker_threads:
             t.join()
     except Exception as e:
-        raise Exception(f"Error running taskbroker: {e}")
+        raise Exception(f"Error running taskbroker: {e}") from e
 
     if not tasks_written_event.is_set():
         pytest.fail("Not all messages were written to sqlite.")

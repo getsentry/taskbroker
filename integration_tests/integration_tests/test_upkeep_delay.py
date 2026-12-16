@@ -80,6 +80,8 @@ def manage_taskbroker(
         # - timeout is reached
         # - all tasks have been moved to pending state
         print("[taskbroker_0]: Waiting for upkeep to move delayed tasks to " "pending state")
+        task_count_in_sqlite = get_num_tasks_group_by_status(taskbroker_config)
+        delay_count = task_count_in_sqlite.get("Delay", 0)
         cur_time = time.time()
         while (cur_time < end) and finished_writing_tasks:
             task_count_in_sqlite = get_num_tasks_group_by_status(taskbroker_config)
@@ -141,7 +143,7 @@ def manage_taskbroker(
         try:
             return_code = process.wait(timeout=10)
             assert return_code == 0
-        except Exception:
+        except (subprocess.TimeoutExpired, AssertionError):
             process.kill()
 
 
@@ -261,7 +263,7 @@ Running test with the following configuration:
         taskbroker_thread.start()
         taskbroker_thread.join()
     except Exception as e:
-        raise Exception(f"Error running taskbroker: {e}")
+        raise Exception(f"Error running taskbroker: {e}") from e
 
     with open(results_log_path, "r") as log_file:
         line = log_file.readline()

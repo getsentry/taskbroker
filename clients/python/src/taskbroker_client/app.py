@@ -53,16 +53,18 @@ class TaskbrokerApp:
         if isinstance(router_name, str):
             router_class = import_string(router_name)
             router = router_class()
-        else:
-            router = router_name
-        assert hasattr(router, "route_namespace")
-
-        return router
+            if not isinstance(router, TaskRouter):
+                raise TypeError(f"{router_name} does not build a TaskRouter")
+            return router
+        return router_name
 
     def _build_metrics(self, backend_name: str | MetricsBackend) -> MetricsBackend:
         if isinstance(backend_name, str):
             metrics_class = import_string(backend_name)
-            return metrics_class()
+            backend = metrics_class()
+            if not isinstance(backend, MetricsBackend):
+                raise TypeError(f"{backend_name} does not build a MetricsBackend")
+            return backend
         return backend_name
 
     def _register_internal_tasks(self) -> None:
@@ -186,4 +188,7 @@ def import_app(app_module: str) -> TaskbrokerApp:
     """
     module_name, name = app_module.split(":")
     module = importlib.import_module(module_name)
-    return getattr(module, name)
+    app = getattr(module, name)
+    if not isinstance(app, TaskbrokerApp):
+        raise TypeError(f"{app_module} is a {type(app).__name__}, not a TaskbrokerApp")
+    return app

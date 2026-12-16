@@ -1,6 +1,7 @@
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 
+@runtime_checkable
 class TaskRouter(Protocol):
     """
     Resolves task namespaces to a topic names.

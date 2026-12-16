@@ -281,7 +281,7 @@ class TaskNamespace:
         )
         # We know this type is futures.Future, but cannot assert so,
         # because it is also mock.Mock in tests.
-        produce_future.add_done_callback(  # type: ignore[union-attr]
+        produce_future.add_done_callback(  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
             lambda future: self._handle_produce_future(
                 future=future,
                 tags={

@@ -3,8 +3,6 @@ import threading
 
 from sentry_protos.taskbroker.v1.taskbroker_pb2 import TaskActivation
 
-_current_state = threading.local()
-
 
 @dataclasses.dataclass
 class CurrentTaskState:
@@ -16,10 +14,14 @@ class CurrentTaskState:
     retries_remaining: bool
 
 
-def current_task() -> CurrentTaskState | None:
-    if not hasattr(_current_state, "state"):
-        _current_state.state = None
+class _TaskStateLocal(threading.local):
+    state: CurrentTaskState | None = None
 
+
+_current_state = _TaskStateLocal()
+
+
+def current_task() -> CurrentTaskState | None:
     return _current_state.state
 
 

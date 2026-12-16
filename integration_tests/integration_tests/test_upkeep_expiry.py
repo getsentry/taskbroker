@@ -83,6 +83,7 @@ def manage_taskbroker(
             )
 
         print("[taskbroker_0]: Waiting for upkeep to remove expired tasks")
+        task_count_in_sqlite = get_num_tasks_in_sqlite(taskbroker_config)
         cur_time = time.time()
         while (cur_time < end) and finished_writing_tasks:
             task_count_in_sqlite = get_num_tasks_in_sqlite(taskbroker_config)
@@ -119,7 +120,7 @@ def manage_taskbroker(
         try:
             return_code = process.wait(timeout=10)
             assert return_code == 0
-        except Exception:
+        except (subprocess.TimeoutExpired, AssertionError):
             process.kill()
 
 
@@ -237,7 +238,7 @@ Running test with the following configuration:
         taskbroker_thread.start()
         taskbroker_thread.join()
     except Exception as e:
-        raise Exception(f"Error running taskbroker: {e}")
+        raise Exception(f"Error running taskbroker: {e}") from e
 
     total_hanging_tasks = 0
 

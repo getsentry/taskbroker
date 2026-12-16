@@ -46,7 +46,7 @@ def manage_taskbroker(
             try:
                 return_code = process.wait(timeout=10)
                 assert return_code == 0
-            except Exception:
+            except (subprocess.TimeoutExpired, AssertionError):
                 process.kill()
                 try:
                     process.wait(timeout=10)
@@ -148,7 +148,7 @@ Running test with the following configuration:
             t.join()
 
     except Exception as e:
-        raise Exception(f"Error running taskbroker: {e}")
+        raise Exception(f"Error running taskbroker: {e}") from e
 
     # Validate that all tasks were written once during rebalancing
     attach_db_stmt = "".join(
