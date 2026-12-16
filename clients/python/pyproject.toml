@@ -29,7 +29,6 @@ dev = [
     "prek>=0.5.10",
     "pytest>=8.3.3",
     "pytest-cov>=4.0.0",
-    "flake8>=7.3.0",
     "isort>=5.13.2",
     "mypy>=1.17.1",
     "time-machine>=2.16.0",

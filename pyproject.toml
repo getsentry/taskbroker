@@ -18,10 +18,11 @@ dev = [
     "protobuf>=5.28.3",
     "psycopg2-binary>=2.9",
     "pyyaml>=6.0.2",
+    "ruff==0.17.7",
     "sentry-protos>=0.22.1",
-    "flake8>=7.3.0",
     "isort>=5.13.2",
     "mypy>=1.17.1",
+    "ty==1.4.0",
     "types-pyyaml>=6.0.12.20241230",
     "types-protobuf>=5.27.0.20240626,<6.0.0",
 ]
@@ -31,6 +32,8 @@ environments = ["sys_platform == 'darwin' or sys_platform == 'linux'"]
 
 [tool.uv.sources]
 prek = { index = "sfw" }
+ruff = { index = "sfw" }
+ty = { index = "sfw" }
 
 [[tool.uv.index]]
 name = "sentry-pypi"
@@ -48,7 +51,7 @@ explicit = true
 members = ["integration_tests", "clients/python"]
 
 [tool.mypy]
-mypy_path = "integration_tests,clients/python/src"
+mypy_path = "integration_tests,clients/python/src,typings"
 explicit_package_bases = true
 # minimal strictness settings
 check_untyped_defs = true
@@ -70,7 +73,6 @@ module = [
     "rediscluster.*",
     "confluent_kafka.*",
     "psycopg2.*",
-    "msgpack",
 ]
 ignore_missing_imports = true
 # end: missing 3rd party stubs
@@ -85,3 +87,70 @@ profile = "black"
 line_length = 100
 lines_between_sections = 1
 src_paths = ["integration_tests", "clients/python/src"]
+
+[tool.ty.environment]
+python-version = "3.13"
+root = ["integration_tests", "clients/python/src", "clients/python"]
+extra-paths = ["typings"]
+
+[tool.ty.analysis]
+return-type-inference = "always"
+strict-equality-semantics = true
+strict-generic-narrowing = true
+respect-type-ignore-comments = false
+
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+disjoint-cast = "error"
+dynamic-function-decorator-return = "error"
+missing-type-argument = "error"
+possibly-unresolved-reference = "error"
+unsound-assignment = "error"
+unsound-return = "error"
+unsound-yield = "error"
+unsupported-dynamic-base = "error"
+unused-ignore-comment = "error"
+
+[tool.ty.terminal]
+error-on-warning = true
+output-format = "concise"
+
+[tool.ruff]
+target-version = "py313"
+preview = false
+fix = false
+unsafe-fixes = false
+
+[tool.ruff.lint]
+select = [
+    "F", "B", "BLE001", "PLE", "YTT",
+    "E722", "E902", "W605",
+    "E401", "E402", "E711", "E712", "E713", "E714", "E721", "E731", "E741", "E742", "E743",
+    "ANN001", "ANN002", "ANN003", "ANN201",
+    "ASYNC100", "ASYNC105", "ASYNC2",
+    "DTZ003", "DTZ004",
+    "LOG001", "LOG002", "LOG009", "LOG014",
+    "G010", "G101", "G201", "G202",
+    "PIE794", "PIE796",
+    "SIM107", "SIM115", "SIM220", "SIM221", "SIM222", "SIM223",
+    "TC004", "TC005", "TC007", "TC010",
+    "PLW0127", "PLW0128", "PLW0129", "PLW0133", "PLW0177",
+    "PLW0245", "PLW0711", "PLW1501", "PLW1507", "PLW1508",
+    "PLW1509", "PLW1510", "PLW2101",
+    "RUF006", "RUF008", "RUF009", "RUF012", "RUF013",
+    "RUF016", "RUF017", "RUF018", "RUF020", "RUF024",
+    "RUF026", "RUF030", "RUF032", "RUF033", "RUF034",
+    "RUF040", "RUF048", "RUF049", "RUF053", "RUF060",
+    "RUF063", "RUF068", "RUF071", "RUF100", "RUF101",
+    "RUF102", "RUF103", "RUF104", "RUF200",
+    "S113", "S306", "S323", "S501", "S506", "S507",
+]
+ignore = [
+    "B007", "B009", "B010", "B011", "B013", "B028", "B034",
+    "B904", "B905", "B911", "B912",
+    "PLE0237", "PLE0302",
+]
+
+[tool.ruff.lint.flake8-annotations]
+suppress-dummy-args = true
+suppress-none-returning = true

@@ -42,13 +42,23 @@ repos:
       language: system
       types: [python]
 
-    # Configuration for flake8 exists in setup.cfg,
+    # Configuration for ruff exists in pyproject.toml,
     # but we let pre-commit take care of the file filtering.
-    - id: flake8
-      name: flake8
-      entry: flake8
+    - id: ruff
+      name: ruff
+      entry: ruff check
       language: system
-      types: [python]
+      types_or: [python, pyi]
+      require_serial: true
+
+    # ty checks the whole project, so a change to one file can surface a
+    # diagnostic in another.
+    - id: ty
+      name: ty
+      entry: ty check
+      language: system
+      types_or: [python, pyi]
+      pass_filenames: false
       require_serial: true
 
     - id: mypy
