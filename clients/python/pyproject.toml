@@ -20,7 +20,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "devservices>=1.2.1",
+    "devservices>=1.6.0",
     "sentry-devenv>=1.22.2",
     "black==26.10.1",
     "prek>=0.5.10",
