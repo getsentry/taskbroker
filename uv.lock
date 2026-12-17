@@ -632,6 +632,7 @@ examples = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "click" },
     { name = "datadog" },
     { name = "devservices" },
     { name = "mypy" },
@@ -667,6 +668,7 @@ provides-extras = ["cluster", "examples", "datadog"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "click", specifier = ">=8.3" },
     { name = "datadog", specifier = ">=0.49" },
     { name = "devservices", specifier = ">=1.6.1" },
     { name = "mypy", specifier = ">=1.17.1" },
