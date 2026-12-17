@@ -14,6 +14,7 @@ use tokio::task::JoinSet;
 use crate::config::store::{SqliteConfig, StoreConfig};
 use crate::config::{Config, DEFAULT_TOPIC};
 use crate::store::activation::{ActivationBuilder, ActivationStatus};
+use crate::store::adapters::postgres::{self, PostgresStore};
 use crate::store::adapters::sqlite::{SqliteStore, create_sqlite_pool};
 use crate::store::traits::ActivationStore;
 use crate::store::types::{Claim, TopicPartition};
@@ -446,6 +447,48 @@ async fn test_age_based_drain_upkeep_postgres() {
             .status,
         ActivationStatus::Pending
     );
+
+    store.remove_db().await.unwrap();
+}
+
+/// A claim that commits but whose response is lost leaves its rows claimed under the
+/// claim's lease. Releasing that lease returns exactly those rows to pending, without
+/// touching rows claimed under another lease.
+#[tokio::test]
+async fn test_release_lease_postgres() {
+    let config = create_integration_config();
+    postgres::migrate(&config.store).await.unwrap();
+    let store = PostgresStore::new(&config).await.unwrap();
+    store.assign_partitions(&mut std::iter::once(TopicPartition::new(DEFAULT_TOPIC, 0)));
+
+    assert!(store.store(&make_activations(4)).await.is_ok());
+
+    let lost = store
+        .claim_activations_for_push(Some(2), None)
+        .await
+        .unwrap();
+    let kept = store
+        .claim_activations_for_push(Some(2), None)
+        .await
+        .unwrap();
+    assert_eq!(lost.len(), 2);
+    assert_eq!(kept.len(), 2);
+
+    let lease = lost[0].claim_expires_at.unwrap();
+    assert!(lost.iter().all(|a| a.claim_expires_at == Some(lease)));
+    assert_ne!(kept[0].claim_expires_at, Some(lease));
+
+    assert_eq!(store.release_lease(lease).await.unwrap(), 2);
+
+    for activation in &lost {
+        let row = store.get_by_id(&activation.id).await.unwrap().unwrap();
+        assert_eq!(row.status, ActivationStatus::Pending);
+        assert_eq!(row.claim_expires_at, None);
+    }
+    for activation in &kept {
+        let row = store.get_by_id(&activation.id).await.unwrap().unwrap();
+        assert_eq!(row.status, ActivationStatus::Claimed);
+    }
 
     store.remove_db().await.unwrap();
 }

@@ -2,6 +2,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::str::FromStr;
 use std::sync::RwLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use sqlx::ConnectOptions;
@@ -12,7 +13,7 @@ use sqlx::{FromRow, Pool, Postgres, QueryBuilder, Row, Transaction};
 use anyhow::{Error, Result, anyhow};
 use async_backtrace::framed;
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, SubsecRound, Utc};
 use prost::Message;
 use sentry_protos::taskbroker::v1::{OnAttemptsExceeded, TaskActivation};
 use tracing::{instrument, warn};
@@ -362,6 +363,29 @@ impl PostgresStore {
         query_builder.push_bind(drain_cutoff);
         query_builder.push(")");
     }
+
+    /// Return every row still claimed under `lease` to pending.
+    pub(crate) async fn release_lease(&self, lease: DateTime<Utc>) -> Result<u64, Error> {
+        let mut conn = self.acquire_write_conn_metric("release_lease").await?;
+
+        let released = sqlx::query(
+            "UPDATE inflight_taskactivations
+             SET claim_expires_at = null,
+                 status = $1
+             WHERE status = $2
+                 AND claim_expires_at = $3",
+        )
+        .bind(ActivationStatus::Pending.to_string())
+        .bind(ActivationStatus::Claimed.to_string())
+        .bind(lease)
+        .execute(&mut *conn)
+        .await?
+        .rows_affected();
+
+        metrics::counter!("store.release_lease").increment(released);
+
+        Ok(released)
+    }
 }
 
 #[async_trait]
@@ -555,9 +579,25 @@ impl ActivationStore for PostgresStore {
         mark_processing: bool,
     ) -> Result<Vec<Activation>, Error> {
         let grace_period = self.config.processing_deadline_grace_sec;
-        let claim_duration_ms = self.claim_duration_ms as i64;
 
-        retry_query(&self.config.retry, "claim_activations", || async {
+        // An I/O error can reach us after Postgres has committed the claim. The rows are then
+        // claimed, but we never see them, and the retry claims a different batch. Binding one
+        // lease for every attempt makes it identify this call's rows, so each retry can first
+        // return any rows a lost attempt claimed instead of leaving them to wait out the lease.
+        // Postgres stores microseconds, so truncate to keep the lease equal to the stored value.
+        let lease = (!mark_processing).then(|| {
+            (Utc::now() + chrono::Duration::milliseconds(self.claim_duration_ms as i64))
+                .trunc_subsecs(6)
+        });
+        let attempted = AtomicBool::new(false);
+
+        let result = retry_query(&self.config.retry, "claim_activations", || async {
+            if let Some(lease) = lease
+                && attempted.swap(true, Ordering::Relaxed)
+            {
+                self.release_lease(lease).await?;
+            }
+
             let now = Utc::now();
 
             let mut query_builder = QueryBuilder::<Postgres>::new(
@@ -615,12 +655,16 @@ impl ActivationStore for PostgresStore {
 
                 query_builder.push_bind(ActivationStatus::Processing.to_string());
             } else {
-                query_builder.push(format!(
+                query_builder.push(
                     "UPDATE inflight_taskactivations
-                     SET claim_expires_at = now() + ({claim_duration_ms} * interval '1 millisecond'),
+                     SET claim_expires_at = ",
+                );
+                query_builder.push_bind(lease);
+                query_builder.push(
+                    ",
                          processing_deadline = NULL,
-                         status = "
-                ));
+                         status = ",
+                );
 
                 query_builder.push_bind(ActivationStatus::Claimed.to_string());
             }
@@ -637,7 +681,20 @@ impl ActivationStore for PostgresStore {
 
             Ok(rows.into_iter().map(|row| row.into()).collect())
         })
-        .await
+        .await;
+
+        // The last attempt may also have committed before failing
+        if result.is_err()
+            && let Some(lease) = lease
+            && let Err(e) = self.release_lease(lease).await
+        {
+            warn!(
+                error = ?e,
+                "Failed to release claims from a failed claim, they will wait for their lease to expire"
+            );
+        }
+
+        result
     }
 
     #[instrument(skip_all)]
