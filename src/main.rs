@@ -41,6 +41,9 @@ use taskbroker::{Args, get_version};
 use taskbroker::{Run, logging};
 use taskbroker::{SERVICE_NAME, flusher};
 
+#[global_allocator]
+static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
 async fn log_task_completion<T: AsRef<str>>(name: T, task: JoinHandle<Result<(), Error>>) {
     match task.await {
         Ok(Ok(())) => {
