@@ -54,10 +54,13 @@ pub fn compute_claim_duration_ms(config: &Config) -> u64 {
     // In the worst case, the tasks in the push queue will take `QUERY_MS` time to update from claimed to processing
     // Since query timeouts aren't actually enforced right now, this is merely an approximation
     let update_query_ms = if config.push.update.batched {
+        let batch_length = config.push.update.batch.length.max(1) as u64;
+
         // The lazy updater runs one query per batch, and its channel is one batch long. If it is full, a task
-        // waits for the query in flight, the queued batch, and then its own batch
-        // This assumes the push threads and push queue together hold no more than one batch
-        3 * QUERY_MS
+        // waits for the query in flight, the queued batch, and then every batch needed to update the tasks
+        // held by the push threads (one each) and the push queue
+        let batches = 2 + (push_threads + push_queue_size).div_ceil(batch_length);
+        batches * QUERY_MS
     } else {
         rounds * QUERY_MS
     };

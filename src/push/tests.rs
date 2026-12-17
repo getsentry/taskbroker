@@ -414,12 +414,19 @@ fn claim_duration_covers_update_queries() {
     config.push.update.batched = false;
     assert_eq!(compute_claim_duration_ms(&config), 500 + 6 * (1000 + 1000));
 
-    // Batched updates wait for three flushes and the flush interval, regardless of batch length
+    // The 12 tasks in the push threads and queue fit in one batch, so there are 2 + 1 update queries
     config.push.update.batched = true;
-    config.push.update.batch.length = 100;
+    config.push.update.batch.length = 12;
     config.push.update.batch.interval = Duration::from_millis(100);
     assert_eq!(
         compute_claim_duration_ms(&config),
         500 + 6 * 1000 + 3 * 1000 + 100
+    );
+
+    // Now they need two batches, so there are 2 + 2 update queries
+    config.push.update.batch.length = 11;
+    assert_eq!(
+        compute_claim_duration_ms(&config),
+        500 + 6 * 1000 + 4 * 1000 + 100
     );
 }
