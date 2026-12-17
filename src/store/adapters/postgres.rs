@@ -1646,14 +1646,16 @@ mod tests {
         let token = token.unwrap();
 
         // Give both batches the same lease, as two concurrent fetchers can
-        sqlx::query(
+        let same_lease = sqlx::query(
             "UPDATE inflight_taskactivations SET claim_expires_at = now() + interval '1 minute'
-             WHERE status = 'claimed' AND namespace = $1",
+             WHERE status = $1 AND namespace = $2",
         )
+        .bind(ActivationStatus::Claimed.to_string())
         .bind(&batch[0].namespace)
         .execute(&store.write_pool)
         .await
         .unwrap();
+        assert_eq!(same_lease.rows_affected(), 4);
 
         assert_eq!(store.release_claim_token(&token).await.unwrap(), 2);
 
