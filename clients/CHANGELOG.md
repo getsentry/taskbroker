@@ -1,4 +1,18 @@
 # Changelog
+## 0.20.40
+
+### Breaking Changes 🛠
+
+- (python) Require Python 3.13 by @sentry-junior in [#888](https://github.com/getsentry/taskbroker/pull/888)
+
+### New Features ✨
+
+- (client) Always zstd-compress task parameters by @untitaker with @sentry-junior in [#892](https://github.com/getsentry/taskbroker/pull/892)
+
+### Internal Changes 🔧
+
+- (deps) Bump devservices to 1.6.1 by @sentry-junior in [#887](https://github.com/getsentry/taskbroker/pull/887)
+
 ## 0.20.39
 
 ### Bug Fixes 🐛
