@@ -10,7 +10,7 @@ from sentry_protos.taskbroker.v1.taskbroker_pb2 import (
     ON_ATTEMPTS_EXCEEDED_DISCARD,
 )
 
-from taskbroker_client.constants import MAX_PARAMETER_BYTES_BEFORE_COMPRESSION, CompressionType
+from taskbroker_client.constants import CompressionType
 from taskbroker_client.metrics import NoOpMetricsBackend
 from taskbroker_client.registry import TaskNamespace, TaskRegistry
 from taskbroker_client.retry import LastAction, Retry
@@ -184,7 +184,7 @@ def test_namespace_send_task_with_compression() -> None:
     assert activation.parameters == ""
 
 
-def test_namespace_send_task_with_auto_compression() -> None:
+def test_namespace_send_task_compresses_plaintext_task() -> None:
     namespace = TaskNamespace(
         name="tests",
         application="acme",
@@ -194,18 +194,17 @@ def test_namespace_send_task_with_auto_compression() -> None:
         retry=None,
     )
 
-    @namespace.register(name="test.compression_task")
-    def simple_task_with_compression(param: str) -> None:
+    @namespace.register(name="test.plaintext_task", compression_type=CompressionType.PLAINTEXT)
+    def plaintext_task(param: str) -> None:
         raise NotImplementedError
 
-    big_args = ["x" * (MAX_PARAMETER_BYTES_BEFORE_COMPRESSION + 1)]
-    activation = simple_task_with_compression.create_activation(
-        args=big_args, kwargs={"test_key": "test_value"}
+    activation = plaintext_task.create_activation(
+        args=["test_arg"], kwargs={"test_key": "test_value"}
     )
 
     assert activation.headers.get("compression-type") == CompressionType.ZSTD.value
 
-    expected_params = {"args": big_args, "kwargs": {"test_key": "test_value"}}
+    expected_params = {"args": ["test_arg"], "kwargs": {"test_key": "test_value"}}
 
     decompressed_data = zstd.decompress(activation.parameters_bytes)
     actual_params = msgpack.unpackb(decompressed_data, raw=False)
