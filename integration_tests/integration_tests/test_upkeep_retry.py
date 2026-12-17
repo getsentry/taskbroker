@@ -145,7 +145,7 @@ def manage_taskbroker(
     shutdown_events: list[threading.Event],
 ) -> None:
     with open(log_file_path, "a") as f:
-        print(f"[taskbroker_0] Starting taskbroker, writing log file to " f"{log_file_path}")
+        print(f"[taskbroker_0] Starting taskbroker, writing log file to {log_file_path}")
         process = subprocess.Popen(
             [taskbroker_path, "-c", config_file_path],
             stderr=subprocess.STDOUT,
@@ -168,10 +168,10 @@ def manage_taskbroker(
 
         # Keep gRPC taskbroker alive until taskworker is done processing
         if tasks_written_event.is_set():
-            print("[taskbroker_0]: Waiting for taskworker(s) to finish " "processing...")
+            print("[taskbroker_0]: Waiting for taskworker(s) to finish processing...")
             while not all(shutdown_event.is_set() for shutdown_event in shutdown_events):
                 time.sleep(1)
-            print("[taskbroker_0]: Received shutdown signal from all " "taskworker(s)")
+            print("[taskbroker_0]: Received shutdown signal from all taskworker(s)")
         else:
             print(
                 "[taskbroker_0]: Timeout elapse and not all tasks have been "

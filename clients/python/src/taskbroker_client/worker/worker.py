@@ -800,9 +800,9 @@ class TaskWorker:
         """
         Send a result to the broker and conditionally fetch an additional task. Return a boolean indicating whether the result was sent successfully.
         """
-        assert (
-            len(results) == 1
-        ), "Only one result can be sent at a time with the regular pull client"
+        assert len(results) == 1, (
+            "Only one result can be sent at a time with the regular pull client"
+        )
         self._metrics.distribution(
             "taskworker.worker.complete_duration",
             time.monotonic() - results[0].receive_timestamp,

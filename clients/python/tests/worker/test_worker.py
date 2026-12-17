@@ -3436,9 +3436,9 @@ def test_child_process_holds_result_until_futures_done(
         observer.join(timeout=5)
         shutdown.set()
 
-    assert (
-        observed_empty_while_pending.is_set()
-    ), "result was pushed before the producer future was resolved"
+    assert observed_empty_while_pending.is_set(), (
+        "result was pushed before the producer future was resolved"
+    )
     result = processed.get(timeout=5)
     assert result.task_id == task.activation.id
     assert result.status == TASK_ACTIVATION_STATUS_COMPLETE
@@ -3495,9 +3495,9 @@ def test_child_process_skip_awaiting_futures_places_result_immediately(
         observer.join(timeout=5)
         shutdown.set()
 
-    assert (
-        observed_result_while_pending.is_set()
-    ), "result was not placed immediately after the task function executed"
+    assert observed_result_while_pending.is_set(), (
+        "result was not placed immediately after the task function executed"
+    )
     result = processed.get(timeout=5)
     assert result.task_id == task.activation.id
     assert result.status == TASK_ACTIVATION_STATUS_COMPLETE

@@ -167,11 +167,9 @@ def get_topic_size(topic_name: str) -> int:
 
 def get_num_tasks_in_sqlite(taskbroker_config: TaskbrokerConfig) -> int:
     attach_db_stmt = (
-        f"ATTACH DATABASE '{taskbroker_config.db_path}' " f"AS {taskbroker_config.db_name};\n"
+        f"ATTACH DATABASE '{taskbroker_config.db_path}' AS {taskbroker_config.db_name};\n"
     )
-    query = (
-        f"SELECT count(*) as count FROM " f"{taskbroker_config.db_name}.inflight_taskactivations;"
-    )
+    query = f"SELECT count(*) as count FROM {taskbroker_config.db_name}.inflight_taskactivations;"
     con = sqlite3.connect(taskbroker_config.db_path)
     cur = con.cursor()
     cur.executescript(attach_db_stmt)
@@ -182,7 +180,7 @@ def get_num_tasks_in_sqlite(taskbroker_config: TaskbrokerConfig) -> int:
 
 def get_num_tasks_in_sqlite_by_status(taskbroker_config: TaskbrokerConfig, status: str) -> int:
     attach_db_stmt = (
-        f"ATTACH DATABASE '{taskbroker_config.db_path}' " f"AS {taskbroker_config.db_name};\n"
+        f"ATTACH DATABASE '{taskbroker_config.db_path}' AS {taskbroker_config.db_name};\n"
     )
     query = (
         f"SELECT count(*) as count FROM {taskbroker_config.db_name}."
@@ -201,7 +199,7 @@ def get_num_tasks_group_by_status(
 ) -> dict[str, int]:
     task_count_in_sqlite: dict[str, int] = {}
     attach_db_stmt = (
-        f"ATTACH DATABASE '{taskbroker_config.db_path}' " f"AS {taskbroker_config.db_name};\n"
+        f"ATTACH DATABASE '{taskbroker_config.db_path}' AS {taskbroker_config.db_name};\n"
     )
     query = (
         f"SELECT status, count(id) as count FROM {taskbroker_config.db_name}."

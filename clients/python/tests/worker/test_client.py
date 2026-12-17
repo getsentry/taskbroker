@@ -987,7 +987,9 @@ def test_client_single_host_unavailable() -> None:
         ),
     )
 
-    with (patch("taskbroker_client.worker.client.grpc.insecure_channel") as mock_channel,):
+    with (
+        patch("taskbroker_client.worker.client.grpc.insecure_channel") as mock_channel,
+    ):
         mock_channel.return_value = channel
         client = TaskbrokerClient(
             hosts=["localhost-0:50051"],
