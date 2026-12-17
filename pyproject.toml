@@ -7,7 +7,6 @@ requires-python = ">=3.13"
 
 [dependency-groups]
 dev = [
-    "black==26.10.1",
     "devservices>=1.6.1",
     "prek>=0.5.10",
     "pytest>=9.0.3",
@@ -20,7 +19,6 @@ dev = [
     "pyyaml>=6.0.2",
     "ruff==0.17.7",
     "sentry-protos>=0.22.1",
-    "isort>=5.13.2",
     "mypy>=1.17.1",
     "ty==1.4.0",
     "types-pyyaml>=6.0.12.20241230",
@@ -77,17 +75,6 @@ module = [
 ignore_missing_imports = true
 # end: missing 3rd party stubs
 
-[tool.black]
-# File filtering is taken care of in pre-commit.
-line-length = 100
-target-version = ['py313']
-
-[tool.isort]
-profile = "black"
-line_length = 100
-lines_between_sections = 1
-src_paths = ["integration_tests", "clients/python/src"]
-
 [tool.ty.environment]
 python-version = "3.13"
 root = ["integration_tests", "clients/python/src", "clients/python"]
@@ -117,13 +104,15 @@ output-format = "concise"
 
 [tool.ruff]
 target-version = "py313"
+line-length = 100
+src = ["integration_tests", "clients/python/src"]
 preview = false
 fix = false
 unsafe-fixes = false
 
 [tool.ruff.lint]
 select = [
-    "F", "B", "BLE001", "PLE", "YTT",
+    "F", "B", "BLE001", "PLE", "YTT", "I001",
     "E722", "E902", "W605",
     "E401", "E402", "E711", "E712", "E713", "E714", "E721", "E731", "E741", "E742", "E743",
     "ANN001", "ANN002", "ANN003", "ANN201",

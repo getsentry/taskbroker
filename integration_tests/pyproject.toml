@@ -6,7 +6,6 @@ version = "0.0.0"
 
 [dependency-groups]
 dev = [
-    "black==26.10.1",
     "devservices>=1.6.1",
     "prek>=0.5.10",
     "pytest>=8.3.3",
@@ -18,7 +17,6 @@ dev = [
     "psycopg2-binary>=2.9",
     "pyyaml>=6.0.2",
     "sentry-protos>=0.15.0",
-    "isort>=5.13.2",
     "mypy>=1.17.1",
     "types-pyyaml>=6.0.12.20241230",
     "types-protobuf>=5.27.0.20240626,<6.0.0",
@@ -68,14 +66,3 @@ module = [
 ]
 ignore_missing_imports = true
 # end: missing 3rd party stubs
-
-[tool.black]
-# File filtering is taken care of in pre-commit.
-line-length = 100
-target-version = ['py313']
-
-[tool.isort]
-profile = "black"
-line_length = 100
-lines_between_sections = 1
-src_paths = [".", "../clients/python/src"]

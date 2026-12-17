@@ -25,25 +25,16 @@ repos:
       # https://github.com/rust-lang/rustfmt/issues/4485
       entry: rustfmt --edition=2024
 
-    # Configuration for black exists in pyproject.toml,
+    # Configuration for ruff exists in pyproject.toml,
     # but we let pre-commit take care of the file filtering.
-    - id: black
-      name: black
-      entry: .venv/bin/black
+    - id: ruff-format
+      name: ruff format
+      entry: ruff format --check
       language: system
       types_or: [python, pyi]
       require_serial: true
 
-    # Configuration for isort exists in pyproject.toml,
-    # but we let pre-commit take care of the file filtering.
-    - id: isort
-      name: isort
-      entry: isort
-      language: system
-      types: [python]
-
-    # Configuration for ruff exists in pyproject.toml,
-    # but we let pre-commit take care of the file filtering.
+    # `ruff check` also checks import order (I001).
     - id: ruff
       name: ruff
       entry: ruff check

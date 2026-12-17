@@ -35,6 +35,8 @@ format: ## Run autofix mode for formatting and lint
 	@rustup component add rustfmt 2> /dev/null
 	cargo fmt --all
 	cargo clippy --workspace --all-targets --all-features --no-deps --fix --allow-dirty --allow-staged -- -D warnings
+	uv run ruff check --select I001 --fix
+	uv run ruff format
 .PHONY: format
 
 # Tests
