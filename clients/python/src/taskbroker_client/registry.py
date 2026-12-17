@@ -190,7 +190,7 @@ class TaskNamespace:
             If true, the task will wait for the delivery report to be received
             before returning.
         compression_type: CompressionType
-            The compression type to use to compress the task parameters.
+            Ignored. Task parameters are always compressed with zstd.
         report_timeout_errors: bool
             Enable reporting of ProcessingDeadlineExceededError to Sentry.
         silenced_exceptions: tuple[type[BaseException], ...] | None
@@ -360,7 +360,7 @@ class ExternalNamespace(TaskNamespace):
             If true, the task will wait for the delivery report to be received
             before returning.
         compression_type: CompressionType
-            The compression type to use to compress the task parameters.
+            Ignored. Task parameters are always compressed with zstd.
         report_timeout_errors: bool
             Enable reporting of ProcessingDeadlineExceededError to Sentry.
         silenced_exceptions: tuple[type[BaseException], ...] | None

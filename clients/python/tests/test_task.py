@@ -8,6 +8,7 @@ from unittest.mock import patch
 import msgpack
 import pytest
 import sentry_sdk
+import zstandard as zstd
 from sentry_protos.taskbroker.v1.taskbroker_pb2 import (
     ON_ATTEMPTS_EXCEEDED_DEADLETTER,
     ON_ATTEMPTS_EXCEEDED_DISCARD,
@@ -80,7 +81,9 @@ def test_apply_async_expires(task_namespace: TaskNamespace) -> None:
     activation = call_params.args[0]
     assert activation.expires == 10
     expected_params = {"args": ["arg2"], "kwargs": {"org_id": 2}}
-    assert msgpack.unpackb(activation.parameters_bytes, raw=False) == expected_params
+    assert (
+        msgpack.unpackb(zstd.decompress(activation.parameters_bytes), raw=False) == expected_params
+    )
     assert activation.parameters == ""
 
 
@@ -101,7 +104,9 @@ def test_apply_async_countdown(task_namespace: TaskNamespace) -> None:
     activation = call_params.args[0]
     assert activation.delay == 600
     expected_params = {"args": ["arg2"], "kwargs": {"org_id": 2}}
-    assert msgpack.unpackb(activation.parameters_bytes, raw=False) == expected_params
+    assert (
+        msgpack.unpackb(zstd.decompress(activation.parameters_bytes), raw=False) == expected_params
+    )
     assert activation.parameters == ""
 
 
@@ -170,7 +175,9 @@ def test_apply_async_with_future_returns_producer_future(task_namespace: TaskNam
     assert mock_send.call_count == 1
     activation = mock_send.call_args.args[0]
     expected_params = {"args": ["arg2"], "kwargs": {"org_id": 2}}
-    assert msgpack.unpackb(activation.parameters_bytes, raw=False) == expected_params
+    assert (
+        msgpack.unpackb(zstd.decompress(activation.parameters_bytes), raw=False) == expected_params
+    )
 
 
 def test_should_retry(task_namespace: TaskNamespace) -> None:
@@ -289,7 +296,7 @@ def test_create_activation_parameters(task_namespace: TaskNamespace) -> None:
         raise NotImplementedError
 
     activation = with_parameters.create_activation(["one", 22], {"org_id": 99})
-    params = msgpack.unpackb(activation.parameters_bytes, raw=False)
+    params = msgpack.unpackb(zstd.decompress(activation.parameters_bytes), raw=False)
     assert params["args"]
     assert params["args"] == ["one", 22]
     assert params["kwargs"] == {"org_id": 99}
@@ -310,7 +317,7 @@ def test_create_activation_joins_split_surrogate_pair(task_namespace: TaskNamesp
     with patch.object(task_namespace.metrics, "incr") as mock_incr:
         activation = with_message.create_activation([], {"message": "hi " + SPLIT_EMOJI})
 
-    params = msgpack.unpackb(activation.parameters_bytes, raw=False)
+    params = msgpack.unpackb(zstd.decompress(activation.parameters_bytes), raw=False)
     assert params["kwargs"] == {"message": "hi " + EMOJI}
     mock_incr.assert_called_once_with(
         "taskworker.producer.surrogates_repaired",
@@ -332,7 +339,7 @@ def test_create_activation_joins_nested_surrogate_pairs(task_namespace: TaskName
         {"count": 2},
     )
 
-    params = msgpack.unpackb(activation.parameters_bytes, raw=False)
+    params = msgpack.unpackb(zstd.decompress(activation.parameters_bytes), raw=False)
     assert params["args"] == [{EMOJI: [EMOJI, b"raw", 1]}]
     assert params["kwargs"] == {"count": 2}
 
@@ -344,7 +351,7 @@ def test_create_activation_replaces_lone_surrogate(task_namespace: TaskNamespace
 
     activation = with_message.create_activation([], {"message": "hi " + chr(0xD83D)})
 
-    params = msgpack.unpackb(activation.parameters_bytes, raw=False)
+    params = msgpack.unpackb(zstd.decompress(activation.parameters_bytes), raw=False)
     assert params["kwargs"] == {"message": "hi " + chr(0xFFFD)}
 
 
@@ -358,7 +365,7 @@ def test_create_activation_valid_unicode_unchanged(task_namespace: TaskNamespace
         activation = with_message.create_activation([], kwargs)
 
     expected = msgpack.packb({"args": [], "kwargs": kwargs}, use_bin_type=True)
-    assert activation.parameters_bytes == expected
+    assert zstd.decompress(activation.parameters_bytes) == expected
     mock_incr.assert_not_called()
 
 
