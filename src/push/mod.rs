@@ -56,10 +56,11 @@ pub fn compute_claim_duration_ms(config: &Config) -> u64 {
     let update_query_ms = if config.push.update.batched {
         let batch_length = config.push.update.batch.length.max(1) as u64;
 
-        // The lazy updater channel is one batch long. If it is full, the next task can
-        // wait behind the query currently in flight and the queued batch
-        let queued_updates = batch_length + 1;
-        queued_updates * QUERY_MS
+        // The lazy updater runs one query per batch, and its channel is one batch long. If it is full, a task
+        // waits for the query in flight, the queued batch, and then every batch needed to update the tasks
+        // held by the push threads (one each) and the push queue
+        let batches = 2 + (push_threads + push_queue_size).div_ceil(batch_length);
+        batches * QUERY_MS
     } else {
         rounds * QUERY_MS
     };
