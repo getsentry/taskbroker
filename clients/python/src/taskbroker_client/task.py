@@ -19,12 +19,7 @@ from sentry_protos.taskbroker.v1.taskbroker_pb2 import (
     TaskActivation,
 )
 
-from taskbroker_client.constants import (
-    DEFAULT_PROCESSING_DEADLINE,
-    MAX_PARAMETER_BYTES_BEFORE_COMPRESSION,
-    MIN_HEARTBEAT,
-    CompressionType,
-)
+from taskbroker_client.constants import DEFAULT_PROCESSING_DEADLINE, MIN_HEARTBEAT, CompressionType
 from taskbroker_client.retry import Retry
 
 if TYPE_CHECKING:
@@ -392,30 +387,24 @@ class Task(Generic[P, R]):
                 tags=self._producer_metric_tags(),
             )
 
-        should_compress = (
-            self.compression_type == CompressionType.ZSTD
-            or len(msgpack_bytes) > MAX_PARAMETER_BYTES_BEFORE_COMPRESSION
+        # Parameters are always zstd-compressed, whatever their size or the task's
+        # `compression_type`, to keep activations small in the broker's store.
+        headers["compression-type"] = CompressionType.ZSTD.value
+        start_time = time.perf_counter()
+        parameters_bytes_val = zstd.compress(msgpack_bytes)
+        elapsed = time.perf_counter() - start_time
+
+        metric_tags = self._producer_metric_tags()
+        self.namespace.metrics.distribution(
+            "taskworker.producer.compressed_parameters_size",
+            len(parameters_bytes_val),
+            tags=metric_tags,
         )
-
-        if should_compress:
-            headers["compression-type"] = CompressionType.ZSTD.value
-            start_time = time.perf_counter()
-            parameters_bytes_val = zstd.compress(msgpack_bytes)
-            elapsed = time.perf_counter() - start_time
-
-            metric_tags = self._producer_metric_tags()
-            self.namespace.metrics.distribution(
-                "taskworker.producer.compressed_parameters_size",
-                len(parameters_bytes_val),
-                tags=metric_tags,
-            )
-            self.namespace.metrics.distribution(
-                "taskworker.producer.compression_time",
-                elapsed,
-                tags=metric_tags,
-            )
-        else:
-            parameters_bytes_val = msgpack_bytes
+        self.namespace.metrics.distribution(
+            "taskworker.producer.compression_time",
+            elapsed,
+            tags=metric_tags,
+        )
 
         return TaskActivation(
             id=uuid4().hex,
