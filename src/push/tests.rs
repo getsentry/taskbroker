@@ -400,3 +400,26 @@ async fn push_pool_start_fails_activation_without_worker_mapping() {
     );
     assert!(store.marked_ids().is_empty());
 }
+
+#[test]
+fn claim_duration_covers_update_queries() {
+    let mut config = Config::default();
+    config.fetch.batch_length = 1;
+    config.push.threads = 2;
+    config.push.timeout = Duration::from_millis(1000);
+    config.push.queue.size = 10;
+    config.push.queue.timeout = Duration::from_millis(500);
+
+    // 500 ms to enqueue, plus 6 rounds of one push and one update query each
+    config.push.update.batched = false;
+    assert_eq!(compute_claim_duration_ms(&config), 500 + 6 * (1000 + 1000));
+
+    // Batched updates wait for three flushes and the flush interval, regardless of batch length
+    config.push.update.batched = true;
+    config.push.update.batch.length = 100;
+    config.push.update.batch.interval = Duration::from_millis(100);
+    assert_eq!(
+        compute_claim_duration_ms(&config),
+        500 + 6 * 1000 + 3 * 1000 + 100
+    );
+}
