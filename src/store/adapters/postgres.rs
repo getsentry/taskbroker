@@ -13,10 +13,11 @@ use sqlx::{FromRow, Pool, Postgres, QueryBuilder, Row, Transaction};
 use anyhow::{Error, Result, anyhow};
 use async_backtrace::framed;
 use async_trait::async_trait;
-use chrono::{DateTime, SubsecRound, Utc};
+use chrono::{DateTime, Utc};
 use prost::Message;
 use sentry_protos::taskbroker::v1::{OnAttemptsExceeded, TaskActivation};
 use tracing::{instrument, warn};
+use uuid::Uuid;
 
 use crate::config::Config;
 use crate::config::store::StoreConfig;
@@ -364,25 +365,27 @@ impl PostgresStore {
         query_builder.push(")");
     }
 
-    /// Return every row still claimed under `lease` to pending.
-    pub(crate) async fn release_lease(&self, lease: DateTime<Utc>) -> Result<u64, Error> {
-        let mut conn = self.acquire_write_conn_metric("release_lease").await?;
+    /// Return every row still claimed under `token` to pending.
+    pub(crate) async fn release_claim_token(&self, token: &str) -> Result<u64, Error> {
+        let mut conn = self
+            .acquire_write_conn_metric("release_claim_token")
+            .await?;
 
         let released = sqlx::query(
             "UPDATE inflight_taskactivations
              SET claim_expires_at = null,
                  status = $1
              WHERE status = $2
-                 AND claim_expires_at = $3",
+                 AND claim_token = $3",
         )
         .bind(ActivationStatus::Pending.to_string())
         .bind(ActivationStatus::Claimed.to_string())
-        .bind(lease)
+        .bind(token)
         .execute(&mut *conn)
         .await?
         .rows_affected();
 
-        metrics::counter!("store.release_lease").increment(released);
+        metrics::counter!("store.release_claim_token").increment(released);
 
         Ok(released)
     }
@@ -579,23 +582,20 @@ impl ActivationStore for PostgresStore {
         mark_processing: bool,
     ) -> Result<Vec<Activation>, Error> {
         let grace_period = self.config.processing_deadline_grace_sec;
+        let claim_duration_ms = self.claim_duration_ms as i64;
 
         // An I/O error can reach us after Postgres has committed the claim. The rows are then
-        // claimed, but we never see them, and the retry claims a different batch. Binding one
-        // lease for every attempt makes it identify this call's rows, so each retry can first
-        // return any rows a lost attempt claimed instead of leaving them to wait out the lease.
-        // Postgres stores microseconds, so truncate to keep the lease equal to the stored value.
-        let lease = (!mark_processing).then(|| {
-            (Utc::now() + chrono::Duration::milliseconds(self.claim_duration_ms as i64))
-                .trunc_subsecs(6)
-        });
+        // claimed, but we never see them, and the retry claims a different batch. Tagging every
+        // attempt's rows with one token for this call lets each retry first return any rows a
+        // lost attempt claimed instead of leaving them to wait out the lease.
+        let token = (!mark_processing).then(|| Uuid::new_v4().to_string());
         let attempted = AtomicBool::new(false);
 
         let result = retry_query(&self.config.retry, "claim_activations", || async {
-            if let Some(lease) = lease
+            if let Some(token) = &token
                 && attempted.swap(true, Ordering::Relaxed)
             {
-                self.release_lease(lease).await?;
+                self.release_claim_token(token).await?;
             }
 
             let now = Utc::now();
@@ -655,11 +655,12 @@ impl ActivationStore for PostgresStore {
 
                 query_builder.push_bind(ActivationStatus::Processing.to_string());
             } else {
-                query_builder.push(
+                query_builder.push(format!(
                     "UPDATE inflight_taskactivations
-                     SET claim_expires_at = ",
-                );
-                query_builder.push_bind(lease);
+                     SET claim_expires_at = now() + ({claim_duration_ms} * interval '1 millisecond'),
+                         claim_token = "
+                ));
+                query_builder.push_bind(&token);
                 query_builder.push(
                     ",
                          processing_deadline = NULL,
@@ -685,8 +686,8 @@ impl ActivationStore for PostgresStore {
 
         // The last attempt may also have committed before failing
         if result.is_err()
-            && let Some(lease) = lease
-            && let Err(e) = self.release_lease(lease).await
+            && let Some(token) = &token
+            && let Err(e) = self.release_claim_token(token).await
         {
             warn!(
                 error = ?e,
@@ -1599,5 +1600,73 @@ impl ActivationStore for PostgresStore {
             .await;
         let _ = default_pool.close().await;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::config::DEFAULT_TOPIC;
+    use crate::store::activation::ActivationStatus;
+    use crate::store::traits::ActivationStore;
+    use crate::store::types::TopicPartition;
+    use crate::test_utils::{create_integration_config, make_activations};
+
+    use super::{PostgresStore, migrate};
+
+    /// A claim that commits but whose response is lost leaves its rows claimed under the
+    /// claim's token. Releasing that token returns exactly those rows to pending, without
+    /// touching rows claimed by another call, even one with the same lease.
+    #[tokio::test]
+    async fn test_release_claim_token_postgres() {
+        let config = create_integration_config();
+        migrate(&config.store).await.unwrap();
+        let store = PostgresStore::new(&config).await.unwrap();
+        store.assign_partitions(&mut std::iter::once(TopicPartition::new(DEFAULT_TOPIC, 0)));
+
+        let batch = make_activations(4);
+        assert!(store.store(&batch).await.is_ok());
+
+        let lost = store
+            .claim_activations_for_push(Some(2), None)
+            .await
+            .unwrap();
+        let kept = store
+            .claim_activations_for_push(Some(2), None)
+            .await
+            .unwrap();
+        assert_eq!(lost.len(), 2);
+        assert_eq!(kept.len(), 2);
+
+        let token: Option<String> =
+            sqlx::query_scalar("SELECT claim_token FROM inflight_taskactivations WHERE id = $1")
+                .bind(&lost[0].id)
+                .fetch_one(&store.write_pool)
+                .await
+                .unwrap();
+        let token = token.unwrap();
+
+        // Give both batches the same lease, as two concurrent fetchers can
+        sqlx::query(
+            "UPDATE inflight_taskactivations SET claim_expires_at = now() + interval '1 minute'
+             WHERE status = 'claimed' AND namespace = $1",
+        )
+        .bind(&batch[0].namespace)
+        .execute(&store.write_pool)
+        .await
+        .unwrap();
+
+        assert_eq!(store.release_claim_token(&token).await.unwrap(), 2);
+
+        for activation in &lost {
+            let row = store.get_by_id(&activation.id).await.unwrap().unwrap();
+            assert_eq!(row.status, ActivationStatus::Pending);
+            assert_eq!(row.claim_expires_at, None);
+        }
+        for activation in &kept {
+            let row = store.get_by_id(&activation.id).await.unwrap().unwrap();
+            assert_eq!(row.status, ActivationStatus::Claimed);
+        }
+
+        store.remove_db().await.unwrap();
     }
 }
