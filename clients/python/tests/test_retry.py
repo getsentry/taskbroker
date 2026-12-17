@@ -14,7 +14,7 @@ class RuntimeChildError(RuntimeError):
 
 
 def test_initial_state__defaults() -> None:
-    retry = Retry(times=2)
+    retry = Retry(on=(), times=2)
     proto = retry.initial_state()
 
     assert proto.attempts == 0
@@ -23,7 +23,7 @@ def test_initial_state__defaults() -> None:
 
 
 def test_initial_state__discard() -> None:
-    retry = Retry(times=1, times_exceeded=LastAction.Discard)
+    retry = Retry(on=(), times=1, times_exceeded=LastAction.Discard)
     proto = retry.initial_state()
 
     assert proto.attempts == 0
@@ -32,7 +32,7 @@ def test_initial_state__discard() -> None:
 
 
 def test_initial_state__deadletter() -> None:
-    retry = Retry(times=5, times_exceeded=LastAction.Deadletter)
+    retry = Retry(on=(), times=5, times_exceeded=LastAction.Deadletter)
     proto = retry.initial_state()
 
     assert proto.attempts == 0
@@ -41,7 +41,7 @@ def test_initial_state__deadletter() -> None:
 
 
 def test_initial_state__delay_on_retry() -> None:
-    retry = Retry(times=5, delay=1)
+    retry = Retry(on=(), times=5, delay=1)
     proto = retry.initial_state()
 
     assert proto.attempts == 0
@@ -49,7 +49,7 @@ def test_initial_state__delay_on_retry() -> None:
 
 
 def test_should_retry_no_matching_error() -> None:
-    retry = Retry(times=5)
+    retry = Retry(on=(), times=5)
     state = retry.initial_state()
 
     err = Exception("something bad")
@@ -60,7 +60,7 @@ def test_should_retry_no_matching_error() -> None:
 
 
 def test_should_retry_retryerror() -> None:
-    retry = Retry(times=5)
+    retry = Retry(on=(), times=5)
     state = retry.initial_state()
 
     err = RetryTaskError("something bad")
@@ -105,7 +105,7 @@ def test_should_retry_error_allow_list() -> None:
 
 
 def test_max_attempts_reached() -> None:
-    retry = Retry(times=5)
+    retry = Retry(on=(), times=5)
     state = retry.initial_state()
 
     assert not retry.max_attempts_reached(state)

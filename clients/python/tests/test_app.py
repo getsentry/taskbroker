@@ -75,7 +75,7 @@ def test_create_namespace() -> None:
     assert ns.name == "test"
     assert ns.topic == "honk"
 
-    retry = Retry(times=3)
+    retry = Retry(on=(), times=3)
     ns = app.create_namespace(
         "test-two",
         retry=retry,
@@ -123,7 +123,7 @@ def test_create_external_namespace() -> None:
     assert ext.name == "test"
     assert ext.topic == "ext-test"
 
-    retry = Retry(times=3)
+    retry = Retry(on=(), times=3)
     other = app.create_external_namespace(
         application="other",
         name="test",

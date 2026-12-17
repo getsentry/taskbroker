@@ -144,7 +144,7 @@ def test_external_namespace_topic_uses_prefixed_routing() -> None:
 
 
 def test_external_namespace_inherits_defaults() -> None:
-    retry = Retry(times=3)
+    retry = Retry(on=(), times=3)
     ns = ExternalNamespace(
         name="process",
         application="launchpad",
@@ -167,7 +167,7 @@ def test_external_namespace_inherits_defaults() -> None:
 
 
 def test_external_namespace_no_retry_for_at_most_once() -> None:
-    retry = Retry(times=3)
+    retry = Retry(on=(), times=3)
     ns = ExternalNamespace(
         name="process",
         application="launchpad",
@@ -191,14 +191,14 @@ def test_external_namespace_no_retry_for_at_most_once() -> None:
 
 
 def test_external_namespace_register_overrides_defaults() -> None:
-    override_retry = Retry(times=1)
+    override_retry = Retry(on=(), times=1)
     ns = ExternalNamespace(
         name="process",
         application="launchpad",
         producer_factory=producer_factory,
         router=DefaultRouter(),
         metrics=NoOpMetricsBackend(),
-        retry=Retry(times=5),
+        retry=Retry(on=(), times=5),
         expires=300,
         processing_deadline_duration=60,
     )

@@ -31,7 +31,7 @@ def simple_task(*args: list[Any], **kwargs: dict[str, Any]) -> None:
     logger.debug("simple_task complete")
 
 
-@exampletasks.register(name="examples.retry_task", retry=Retry(times=2))
+@exampletasks.register(name="examples.retry_task", retry=Retry(on=(), times=2))
 def retry_task() -> None:
     raise RetryTaskError
 
@@ -47,7 +47,7 @@ def at_most_once_task() -> None:
 
 
 @exampletasks.register(
-    name="examples.retry_state", retry=Retry(times=2, times_exceeded=LastAction.Deadletter)
+    name="examples.retry_state", retry=Retry(on=(), times=2, times_exceeded=LastAction.Deadletter)
 )
 def retry_state() -> None:
     try:
@@ -89,7 +89,7 @@ def will_timeout_without_reporting() -> None:
 
 @exampletasks.register(
     name="examples.will_fail_with_silenced_exception",
-    retry=Retry(times=2, times_exceeded=LastAction.Discard),
+    retry=Retry(on=(), times=2, times_exceeded=LastAction.Discard),
     silenced_exceptions=(RuntimeError,),
 )
 def will_fail_with_silenced_exception() -> None:

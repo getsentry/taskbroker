@@ -47,7 +47,7 @@ def test_define_task_defaults(task_namespace: TaskNamespace) -> None:
 
 
 def test_define_task_retry(task_namespace: TaskNamespace) -> None:
-    retry = Retry(times=3, times_exceeded=LastAction.Deadletter)
+    retry = Retry(on=(), times=3, times_exceeded=LastAction.Deadletter)
     task = Task(name="test.do_things", func=do_things, namespace=task_namespace, retry=retry)
     assert task.retry == retry
 
@@ -59,7 +59,7 @@ def test_define_task_at_most_once_with_retry(task_namespace: TaskNamespace) -> N
             func=do_things,
             namespace=task_namespace,
             at_most_once=True,
-            retry=Retry(times=3),
+            retry=Retry(on=(), times=3),
         )
     assert "You cannot enable at_most_once and have retries" in str(err)
 
@@ -181,7 +181,7 @@ def test_apply_async_with_future_returns_producer_future(task_namespace: TaskNam
 
 
 def test_should_retry(task_namespace: TaskNamespace) -> None:
-    retry = Retry(times=3, times_exceeded=LastAction.Deadletter)
+    retry = Retry(on=(), times=3, times_exceeded=LastAction.Deadletter)
     state = retry.initial_state()
 
     task = Task(
@@ -213,7 +213,7 @@ def test_create_activation(task_namespace: TaskNamespace) -> None:
         retry=None,
     )
 
-    retry = Retry(times=3, times_exceeded=LastAction.Deadletter)
+    retry = Retry(on=(), times=3, times_exceeded=LastAction.Deadletter)
     retry_task = Task(
         name="test.with_retry",
         func=do_things,

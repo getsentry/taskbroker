@@ -57,7 +57,7 @@ def test_namespace_register_inherits_default_retry() -> None:
     def no_retry_param() -> None:
         raise NotImplementedError
 
-    retry = Retry(times=2, times_exceeded=LastAction.Deadletter)
+    retry = Retry(on=(), times=2, times_exceeded=LastAction.Deadletter)
 
     @namespace.register(name="test.with_retry_param", retry=retry)
     def with_retry_param() -> None:
@@ -224,7 +224,7 @@ def test_namespace_send_task_with_retry() -> None:
     )
 
     @namespace.register(
-        name="test.simpletask", retry=Retry(times=3, times_exceeded=LastAction.Deadletter)
+        name="test.simpletask", retry=Retry(on=(), times=3, times_exceeded=LastAction.Deadletter)
     )
     def simple_task() -> None:
         raise NotImplementedError
@@ -252,7 +252,7 @@ def test_namespace_with_retry_send_task() -> None:
         producer_factory=producer_factory,
         router=DefaultRouter(),
         metrics=NoOpMetricsBackend(),
-        retry=Retry(times=3),
+        retry=Retry(on=(), times=3),
     )
 
     @namespace.register(name="test.simpletask")
@@ -284,7 +284,7 @@ def test_namespace_with_wait_for_delivery_send_task() -> None:
         producer_factory=producer_factory,
         router=DefaultRouter(),
         metrics=NoOpMetricsBackend(),
-        retry=Retry(times=3),
+        retry=Retry(on=(), times=3),
     )
 
     @namespace.register(name="test.simpletask", wait_for_delivery=True)
@@ -370,7 +370,7 @@ def test_registry_create_namespace_simple() -> None:
     assert ns.topic == "taskworker"
     assert ns.app_feature == "tests"
 
-    retry = Retry(times=3)
+    retry = Retry(on=(), times=3)
     ns = registry.create_namespace(
         "test-two",
         retry=retry,
@@ -415,7 +415,7 @@ def raw_namespace(retry: Retry | None = None, **kwargs: Any) -> TaskNamespace:
 def test_raw_mode_namespace_allows_plain_task() -> None:
     namespace = raw_namespace()
 
-    @namespace.register(name="tests.raw.consume", retry=Retry(times=3, delay=5))
+    @namespace.register(name="tests.raw.consume", retry=Retry(on=(), times=3, delay=5))
     def consume(message_bytes: bytes) -> None:
         raise NotImplementedError
 
@@ -489,14 +489,14 @@ def test_raw_mode_namespace_rejects_deadletter() -> None:
 
         @namespace.register(
             name="tests.raw.consume",
-            retry=Retry(times=3, times_exceeded=LastAction.Deadletter),
+            retry=Retry(on=(), times=3, times_exceeded=LastAction.Deadletter),
         )
         def consume(message_bytes: bytes) -> None:
             raise NotImplementedError
 
 
 def test_raw_mode_namespace_rejects_deadletter_from_namespace_default() -> None:
-    namespace = raw_namespace(retry=Retry(times=3, times_exceeded=LastAction.Deadletter))
+    namespace = raw_namespace(retry=Retry(on=(), times=3, times_exceeded=LastAction.Deadletter))
 
     with pytest.raises(ValueError, match="hardcodes Discard"):
 

@@ -59,19 +59,25 @@ def retry_task(exc: Exception | None = None, raise_on_no_retries: bool = True) -
 
 
 class Retry:
-    """Used with tasks to define the retry policy for a task"""
+    """Used with tasks to define the retry policy for a task.
+
+    RetryTaskError and processing deadline timeouts always retry while attempts remain.
+    Other exceptions retry only when they are in `on`, so `on` is required: `Retry(times=3)`
+    reads like three attempts for any failure. Pass `on=()` to retry only on RetryTaskError
+    and deadline timeouts.
+    """
 
     def __init__(
         self,
         *,
+        on: tuple[type[BaseException], ...],
         times: int = 1,
-        on: tuple[type[BaseException], ...] | None = None,
         ignore: tuple[type[BaseException], ...] | None = None,
         times_exceeded: LastAction = LastAction.Discard,
         delay: int | None = None,
     ):
         self._times = times
-        self._allowed_exception_types: tuple[type[BaseException], ...] = on or ()
+        self._allowed_exception_types: tuple[type[BaseException], ...] = on
         self._denied_exception_types: tuple[type[BaseException], ...] = ignore or ()
         self._times_exceeded = times_exceeded
         self._delay = delay
