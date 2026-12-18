@@ -3,7 +3,7 @@ from __future__ import annotations
 import heapq
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
 from sentry_sdk import capture_exception
 from sentry_sdk.crons import MonitorStatus, capture_checkin
@@ -41,6 +41,7 @@ class ScheduleEntry:
         # Secondary sorting for heapq when remaining time is the same
         return self.fullname < other.fullname
 
+    @override
     def __repr__(self) -> str:
         last_run = self._last_run.isoformat() if self._last_run else None
         remaining_seconds = self.remaining_seconds()

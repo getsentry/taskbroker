@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from multiprocessing import Event, get_context
 from multiprocessing.synchronize import Event as MultiprocessingEvent
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, override
 from unittest import TestCase, mock
 from uuid import uuid4
 
@@ -76,7 +76,7 @@ from taskbroker_client.worker.worker import (
     TrackedChild,
     WorkerServicer,
 )
-from taskbroker_client.worker.workerchild import ChildMessage
+from taskbroker_client.worker.workerchild import ChildMessage, load_parameters
 from taskbroker_client.worker.workerchild import child_process as _child_process
 
 SIMPLE_TASK = InflightTaskActivation(
@@ -467,6 +467,37 @@ def _make_fake_context_pool(
         processing_pool_name="test",
         process_type="fork",
     )
+
+
+@pytest.mark.parametrize(
+    "parameters",
+    [
+        [1, 2],
+        {"args": "ab", "kwargs": {}},
+        {"args": [], "kwargs": [["key", 1]]},
+    ],
+)
+def test_load_parameters_rejects_malformed_payload(parameters: object) -> None:
+    activation = TaskActivation(
+        id="111",
+        taskname="examples.simple_task",
+        namespace="examples",
+        parameters_bytes=msgpack.packb(parameters),
+    )
+
+    with pytest.raises(TypeError):
+        load_parameters(activation)
+
+
+def test_load_parameters_returns_args_and_kwargs() -> None:
+    activation = TaskActivation(
+        id="111",
+        taskname="examples.simple_task",
+        namespace="examples",
+        parameters_bytes=msgpack.packb({"args": (1, "a"), "kwargs": {"key": 2}}),
+    )
+
+    assert load_parameters(activation) == {"args": [1, "a"], "kwargs": {"key": 2}}
 
 
 def test_shutdown_signal_wait_times_out() -> None:
@@ -3709,9 +3740,11 @@ class _SlowExitProcess(_FakeProcess):
         self.polls_left = polls_left
         self.on_exit: Callable[[], None] = lambda: None
 
+    @override
     def terminate(self) -> None:
         self.terminated = True
 
+    @override
     def is_alive(self) -> bool:
         if self.alive and self.polls_left == 0:
             self.on_exit()

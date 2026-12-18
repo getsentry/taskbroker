@@ -25,10 +25,8 @@ dev = [
     "sentry-devenv>=1.22.2",
     # redis<4 imports distutils, which Python 3.12 removed. setuptools provides it.
     "setuptools>=80.10.2",
-    "prek>=0.5.10",
     "pytest>=8.3.3",
     "pytest-cov>=4.0.0",
-    "mypy>=1.17.1",
     "time-machine>=2.16.0",
     "types-protobuf>=5.27.0.20240626,<6.0.0",
     "datadog>=0.49",

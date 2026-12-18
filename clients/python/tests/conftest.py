@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from typing import override
 
 import time_machine
 from arroyo.backends.kafka import KafkaProducer
@@ -25,6 +26,7 @@ class StubAtMostOnce(AtMostOnceStore):
     def __init__(self) -> None:
         self._keys: dict[str, str] = {}
 
+    @override
     def add(self, key: str, value: str, timeout: int) -> bool:
         if key in self._keys:
             return False

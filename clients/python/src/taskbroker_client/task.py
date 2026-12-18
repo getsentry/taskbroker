@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable, Collection, Mapping, MutableMapping
 from functools import update_wrapper
 from math import ceil
-from typing import TYPE_CHECKING, Any, Generic, ParamSpec, TypeVar, get_origin
+from typing import TYPE_CHECKING, Any, Generic, ParamSpec, TypeVar, get_origin, override
 from uuid import uuid4
 
 import msgpack
@@ -36,7 +36,7 @@ P = ParamSpec("P")
 R = TypeVar("R")
 
 
-def _join_surrogates(value: Any) -> Any:
+def _join_surrogates(value: object) -> object:
     """
     Rebuild strings that hold a UTF-16 surrogate pair as two separate code points
     (e.g. an emoji parsed with `ast.literal_eval`), which msgpack can't encode as
@@ -180,12 +180,12 @@ class Task(Generic[P, R]):
 
     def _create_activation_for_async_dispatch(
         self,
-        args: Any | None = None,
-        kwargs: Any | None = None,
+        args: Collection[object] | None = None,
+        kwargs: Mapping[str, object] | None = None,
         headers: MutableMapping[str, Any] | None = None,
         expires: int | datetime.timedelta | None = None,
         countdown: int | datetime.timedelta | None = None,
-    ) -> tuple[TaskActivation, Any, Any]:
+    ) -> tuple[TaskActivation, Collection[object], Mapping[str, object]]:
         if args is None:
             args = []
         if kwargs is None:
@@ -202,12 +202,12 @@ class Task(Generic[P, R]):
 
     def apply_async(
         self,
-        args: Any | None = None,
-        kwargs: Any | None = None,
+        args: Collection[object] | None = None,
+        kwargs: Mapping[str, object] | None = None,
         headers: MutableMapping[str, Any] | None = None,
         expires: int | datetime.timedelta | None = None,
         countdown: int | datetime.timedelta | None = None,
-        **options: Any,
+        **options: object,
     ) -> None:
         """
         Schedule a task to run later with a set of arguments.
@@ -228,12 +228,12 @@ class Task(Generic[P, R]):
 
     def apply_async_with_future(
         self,
-        args: Any | None = None,
-        kwargs: Any | None = None,
+        args: Collection[object] | None = None,
+        kwargs: Mapping[str, object] | None = None,
         headers: MutableMapping[str, Any] | None = None,
         expires: int | datetime.timedelta | None = None,
         countdown: int | datetime.timedelta | None = None,
-        **options: Any,
+        **options: object,
     ) -> ProducerFuture | None:
         """
         Schedule a task and return the producer future.
@@ -258,14 +258,14 @@ class Task(Generic[P, R]):
 
     def apply_async_testing(
         self,
-        args: Any | None = None,
-        kwargs: Any | None = None,
+        args: Collection[object] | None = None,
+        kwargs: Mapping[str, object] | None = None,
         headers: MutableMapping[str, Any] | None = None,
         expires: int | datetime.timedelta | None = None,
         countdown: int | datetime.timedelta | None = None,
         bytes: int | None = None,
         seconds: float | None = None,
-        **options: Any,
+        **options: object,
     ) -> None:
         """
         Task dispatch for testing tools like the 'taskbroker-send-tasks' command in Sentry.
@@ -299,20 +299,23 @@ class Task(Generic[P, R]):
                 wait_for_delivery=self.wait_for_delivery,
             )
 
-    def _call_func(self, *args: Any, **kwargs: Any) -> None:
+    def _call_func(self, *args: object, **kwargs: object) -> None:
         # Overridden in ExternalTask
+        # Dispatch passes decoded or caller-supplied values, not `P`, so call through `...`.
+        func: Callable[..., R] = self._func
         if self.pass_headers:
             if "headers" in kwargs:
                 raise TypeError(
                     f"Task '{self.name}' has pass_headers=True, but 'headers' was passed in kwargs. "
                     "The 'headers' parameter is injected by the worker and cannot be passed by the caller."
                 )
-            func: Callable[..., R] = self._func
             func(*args, headers={}, **kwargs)
         else:
-            self._func(*args, **kwargs)
+            func(*args, **kwargs)
 
-    def _signal_send(self, task: Task[Any, Any], args: Any, kwargs: Any) -> None:
+    def _signal_send(
+        self, task: Task[P, R], args: Collection[object], kwargs: Mapping[str, object]
+    ) -> None:
         """
         This method is a stub that test harnesses can monkey patch to capture tasks that
         are being produced.
@@ -328,8 +331,8 @@ class Task(Generic[P, R]):
 
     def create_activation(
         self,
-        args: Collection[Any],
-        kwargs: Mapping[Any, Any],
+        args: Collection[object],
+        kwargs: Mapping[str, object],
         headers: MutableMapping[str, Any] | None = None,
         expires: int | datetime.timedelta | None = None,
         countdown: int | datetime.timedelta | None = None,
@@ -423,8 +426,8 @@ class Task(Generic[P, R]):
 
     def create_testing_activation(
         self,
-        args: Collection[Any],
-        kwargs: Mapping[Any, Any],
+        args: Collection[object],
+        kwargs: Mapping[str, object],
         headers: MutableMapping[str, Any] | None = None,
         expires: int | datetime.timedelta | None = None,
         countdown: int | datetime.timedelta | None = None,
@@ -496,7 +499,8 @@ class ExternalTask(Task[P, R]):
     but cannot be called directly. They route to the target application's topic.
     """
 
-    def _call_func(self, *args: Any, **kwargs: Any) -> None:
+    @override
+    def _call_func(self, *args: object, **kwargs: object) -> None:
         """
         This method is called by delay() and apply_async()
         """
@@ -505,6 +509,7 @@ class ExternalTask(Task[P, R]):
             "Use a mock object to ensure that tasks have delay() or apply_async() called instead."
         )
 
+    @override
     def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
         raise ValueError(
             f"External tasks cannot be called locally. "

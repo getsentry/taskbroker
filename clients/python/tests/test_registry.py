@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import msgpack
 import pytest
 import zstandard as zstd
+from arroyo.backends.abstract import SimpleProducerFuture
 from sentry_protos.taskbroker.v1.taskbroker_pb2 import (
     ON_ATTEMPTS_EXCEEDED_DEADLETTER,
     ON_ATTEMPTS_EXCEEDED_DISCARD,
@@ -153,6 +154,28 @@ def test_namespace_send_task_no_retry() -> None:
 
     proto_message = mock_call[0][1].value
     assert proto_message == activation.SerializeToString()
+
+
+def test_namespace_send_task_rejects_simple_producer_future() -> None:
+    namespace = TaskNamespace(
+        name="tests",
+        application="acme",
+        producer_factory=producer_factory,
+        router=DefaultRouter(),
+        metrics=NoOpMetricsBackend(),
+        retry=None,
+    )
+
+    @namespace.register(name="test.simpletask")
+    def simple_task() -> None:
+        raise NotImplementedError
+
+    mock_producer = Mock()
+    mock_producer.produce.return_value = SimpleProducerFuture()
+    namespace._producers["taskworker"] = mock_producer
+
+    with pytest.raises(TypeError):
+        namespace.send_task(simple_task.create_activation([], {}))
 
 
 def test_namespace_send_task_with_compression() -> None:

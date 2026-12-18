@@ -7,7 +7,6 @@ version = "0.0.0"
 [dependency-groups]
 dev = [
     "devservices>=1.6.1",
-    "prek>=0.5.10",
     "pytest>=8.3.3",
     "sentry-devenv>=1.22.2",
     "confluent_kafka>=2.3.0",
@@ -17,7 +16,6 @@ dev = [
     "psycopg2-binary>=2.9",
     "pyyaml>=6.0.2",
     "sentry-protos>=0.15.0",
-    "mypy>=1.17.1",
     "types-pyyaml>=6.0.12.20241230",
     "types-protobuf>=5.27.0.20240626,<6.0.0",
 ]
@@ -44,27 +42,3 @@ pythonpath = ["integration_tests"]
 testpaths = ["."]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
-
-[tool.mypy]
-mypy_path = "integration_tests"
-explicit_package_bases = true
-# minimal strictness settings
-check_untyped_defs = true
-no_implicit_reexport = true
-warn_unreachable = true
-warn_unused_configs = true
-warn_unused_ignores = true
-warn_redundant_casts = true
-enable_error_code = ["ignore-without-code", "redundant-self"]
-local_partial_types = true  # compat with dmypy
-disallow_any_generics = true
-disallow_untyped_defs = true
-
-# begin: missing 3rd party stubs
-[[tool.mypy.overrides]]
-module = [
-    "confluent_kafka.*",
-    "psycopg2.*",
-]
-ignore_missing_imports = true
-# end: missing 3rd party stubs

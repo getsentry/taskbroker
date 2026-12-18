@@ -100,7 +100,14 @@ def load_parameters(activation: TaskActivation) -> dict[str, Any]:
     data = activation.parameters_bytes
     if compression_type == CompressionType.ZSTD.value:
         data = zstd.decompress(data)
-    return msgpack.unpackb(data, raw=False)
+    parameters = msgpack.unpackb(data, raw=False)
+    if not isinstance(parameters, dict):
+        raise TypeError(f"Task parameters decoded to {type(parameters).__name__}, expected dict")
+    if not isinstance(parameters.get("args", []), list):
+        raise TypeError("Task parameter 'args' must decode to a list")
+    if not isinstance(parameters.get("kwargs", {}), dict):
+        raise TypeError("Task parameter 'kwargs' must decode to a dict")
+    return parameters
 
 
 def status_name(status: TaskActivationStatus.ValueType) -> str:

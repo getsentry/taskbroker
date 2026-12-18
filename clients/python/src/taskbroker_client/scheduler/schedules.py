@@ -3,7 +3,7 @@ from __future__ import annotations
 import abc
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from cronsim import CronSim, CronSimError
 
@@ -76,6 +76,7 @@ class TimedeltaSchedule(Schedule):
 
         return (int(seconds), "second")
 
+    @override
     def is_due(self, last_run: datetime | None = None) -> bool:
         """Check if the schedule is due to run again based on last_run."""
         if last_run is None:
@@ -83,6 +84,7 @@ class TimedeltaSchedule(Schedule):
         remaining = self.remaining_seconds(last_run)
         return remaining <= 0
 
+    @override
     def remaining_seconds(self, last_run: datetime | None = None) -> int:
         """The number of seconds remaining until the next task should spawn"""
         if last_run is None:
@@ -94,10 +96,12 @@ class TimedeltaSchedule(Schedule):
         seconds_remaining = self._delta.total_seconds() - (now - last_run_ts)
         return max(int(seconds_remaining), 0)
 
+    @override
     def runtime_after(self, start: datetime) -> datetime:
         """Get the next time a task should run after start"""
         return start + self._delta
 
+    @override
     def schedule_id(self) -> str:
         return str(int(self._delta.total_seconds()))
 
@@ -130,6 +134,7 @@ class CrontabSchedule(Schedule):
         """Get the crontab expression as a string"""
         return str(self._crontab)
 
+    @override
     def is_due(self, last_run: datetime | None = None) -> bool:
         """Check if the schedule is due to run again based on last_run."""
         if last_run is None:
@@ -137,6 +142,7 @@ class CrontabSchedule(Schedule):
         remaining = self.remaining_seconds(last_run)
         return remaining <= 0
 
+    @override
     def remaining_seconds(self, last_run: datetime | None = None) -> int:
         """
         Get the number of seconds until this schedule is due again
@@ -199,10 +205,12 @@ class CrontabSchedule(Schedule):
         self._cronsim.advance()
         return self._cronsim.dt
 
+    @override
     def runtime_after(self, start: datetime) -> datetime:
         """Get the next time a task should be spawned after `start`"""
         start = start.replace(second=0, microsecond=0) + timedelta(minutes=1)
         return self._advance(start)
 
+    @override
     def schedule_id(self) -> str:
         return str(self._crontab).replace(" ", "_")

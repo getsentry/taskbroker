@@ -1,3 +1,5 @@
+from typing import override
+
 import msgpack
 import pytest
 from sentry_protos.taskbroker.v1.taskbroker_pb2 import TaskActivation
@@ -13,6 +15,7 @@ from .conftest import StubAtMostOnce, producer_factory
 
 
 class StubRouter(TaskRouter):
+    @override
     def route_namespace(self, name: str) -> str:
         return "honk"
 
@@ -128,6 +131,7 @@ def test_create_namespace() -> None:
 
 def test_create_external_namespace() -> None:
     class ExternalRouter(TaskRouter):
+        @override
         def route_namespace(self, name: str) -> str:
             if name == "other:test":
                 return "other-test"
