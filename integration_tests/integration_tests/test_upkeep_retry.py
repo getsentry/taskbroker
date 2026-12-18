@@ -124,7 +124,9 @@ def manage_taskworker(
                 )
             else:
                 next_task = worker.complete_task(task)
-    except Exception as e:
+    # Worker thread boundary: report the crash and stop this worker; the test
+    # then fails on the tasks it did not process.
+    except Exception as e:  # noqa: BLE001
         print(f"[taskworker_{worker_id}]: Worker process crashed: {e}")
         return
 
@@ -143,7 +145,7 @@ def manage_taskbroker(
     shutdown_events: list[threading.Event],
 ) -> None:
     with open(log_file_path, "a") as f:
-        print(f"[taskbroker_0] Starting taskbroker, writing log file to " f"{log_file_path}")
+        print(f"[taskbroker_0] Starting taskbroker, writing log file to {log_file_path}")
         process = subprocess.Popen(
             [taskbroker_path, "-c", config_file_path],
             stderr=subprocess.STDOUT,
@@ -166,10 +168,10 @@ def manage_taskbroker(
 
         # Keep gRPC taskbroker alive until taskworker is done processing
         if tasks_written_event.is_set():
-            print("[taskbroker_0]: Waiting for taskworker(s) to finish " "processing...")
+            print("[taskbroker_0]: Waiting for taskworker(s) to finish processing...")
             while not all(shutdown_event.is_set() for shutdown_event in shutdown_events):
                 time.sleep(1)
-            print("[taskbroker_0]: Received shutdown signal from all " "taskworker(s)")
+            print("[taskbroker_0]: Received shutdown signal from all taskworker(s)")
         else:
             print(
                 "[taskbroker_0]: Timeout elapse and not all tasks have been "
@@ -184,7 +186,7 @@ def manage_taskbroker(
         try:
             return_code = process.wait(timeout=10)
             assert return_code == 0
-        except Exception:
+        except (subprocess.TimeoutExpired, AssertionError):
             process.kill()
 
 
@@ -325,7 +327,7 @@ Running test with the following configuration:
         for t in worker_threads:
             t.join()
     except Exception as e:
-        raise Exception(f"Error running taskbroker: {e}")
+        raise Exception(f"Error running taskbroker: {e}") from e
 
     if not tasks_written_event.is_set():
         pytest.fail("Not all messages were written to sqlite.")

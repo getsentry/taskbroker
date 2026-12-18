@@ -83,7 +83,7 @@ def create_topic(topic_name: str, num_partitions: int) -> None:
         "--partitions",
         str(num_partitions),
     ]
-    res = subprocess.run(create_topic_cmd, capture_output=True, text=True)
+    res = subprocess.run(create_topic_cmd, capture_output=True, text=True, check=False)
     if res.returncode != 0:
         print(f"Got return code: {res.returncode}, when creating topic")
         print(f"Stdout: {res.stdout}")
@@ -123,7 +123,7 @@ def send_generic_messages_to_topic(topic_name: str, num_messages: int) -> None:
         producer.flush()
         print(f"Sent {num_messages} generic messages to kafka topic {topic_name}")
     except Exception as e:
-        raise Exception(f"Failed to send messages to kafka: {e}")
+        raise Exception(f"Failed to send messages to kafka: {e}") from e
 
 
 def send_custom_messages_to_topic(topic_name: str, custom_messages: list[TaskActivation]) -> None:
@@ -140,7 +140,7 @@ def send_custom_messages_to_topic(topic_name: str, custom_messages: list[TaskAct
         producer.flush()
         print(f"Sent {len(custom_messages)} custom messages to kafka topic {topic_name}")
     except Exception as e:
-        raise Exception(f"Failed to send messages to kafka: {e}")
+        raise Exception(f"Failed to send messages to kafka: {e}") from e
 
 
 def get_topic_size(topic_name: str) -> int:
@@ -167,22 +167,20 @@ def get_topic_size(topic_name: str) -> int:
 
 def get_num_tasks_in_sqlite(taskbroker_config: TaskbrokerConfig) -> int:
     attach_db_stmt = (
-        f"ATTACH DATABASE '{taskbroker_config.db_path}' " f"AS {taskbroker_config.db_name};\n"
+        f"ATTACH DATABASE '{taskbroker_config.db_path}' AS {taskbroker_config.db_name};\n"
     )
-    query = (
-        f"SELECT count(*) as count FROM " f"{taskbroker_config.db_name}.inflight_taskactivations;"
-    )
+    query = f"SELECT count(*) as count FROM {taskbroker_config.db_name}.inflight_taskactivations;"
     con = sqlite3.connect(taskbroker_config.db_path)
     cur = con.cursor()
     cur.executescript(attach_db_stmt)
     rows = cur.execute(query).fetchall()
     count = rows[0][0]
-    return count
+    return int(count)
 
 
 def get_num_tasks_in_sqlite_by_status(taskbroker_config: TaskbrokerConfig, status: str) -> int:
     attach_db_stmt = (
-        f"ATTACH DATABASE '{taskbroker_config.db_path}' " f"AS {taskbroker_config.db_name};\n"
+        f"ATTACH DATABASE '{taskbroker_config.db_path}' AS {taskbroker_config.db_name};\n"
     )
     query = (
         f"SELECT count(*) as count FROM {taskbroker_config.db_name}."
@@ -193,15 +191,15 @@ def get_num_tasks_in_sqlite_by_status(taskbroker_config: TaskbrokerConfig, statu
     cur.executescript(attach_db_stmt)
     rows = cur.execute(query).fetchall()
     count = rows[0][0]
-    return count
+    return int(count)
 
 
 def get_num_tasks_group_by_status(
     taskbroker_config: TaskbrokerConfig,
 ) -> dict[str, int]:
-    task_count_in_sqlite = {}
+    task_count_in_sqlite: dict[str, int] = {}
     attach_db_stmt = (
-        f"ATTACH DATABASE '{taskbroker_config.db_path}' " f"AS {taskbroker_config.db_name};\n"
+        f"ATTACH DATABASE '{taskbroker_config.db_path}' AS {taskbroker_config.db_name};\n"
     )
     query = (
         f"SELECT status, count(id) as count FROM {taskbroker_config.db_name}."
@@ -212,7 +210,7 @@ def get_num_tasks_group_by_status(
     cur.executescript(attach_db_stmt)
     rows = cur.execute(query).fetchall()
     for task_count in rows:
-        task_count_in_sqlite[task_count[0]] = task_count[1]
+        task_count_in_sqlite[str(task_count[0])] = int(task_count[1])
     return task_count_in_sqlite
 
 
@@ -335,7 +333,7 @@ def drop_postgres_db(pg: PostgresConfig) -> None:
         )
         cur.execute(f'DROP DATABASE IF EXISTS "{pg.database_name}";')
         cur.close()
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"Failed to drop postgres db {pg.database_name}: {e}")
     finally:
         if conn is not None:
@@ -353,7 +351,7 @@ def get_available_ports(count: int) -> list[int]:
                     s.bind(("0.0.0.0", candidate))
                     res.append(candidate)
                     break
-            except Exception as e:
+            except OSError as e:
                 print(f"Tried port: {candidate}: {e}")
     assert len(res) == count, "Not enough free ports"
     return res

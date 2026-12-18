@@ -116,12 +116,12 @@ def build_push_config(
 
 
 def start_broker(config_path: str, log_path: str) -> "subprocess.Popen[bytes]":
-    log_file = open(log_path, "a")
-    process = subprocess.Popen(
-        [str(TASKBROKER_BIN), "-c", config_path],
-        stderr=subprocess.STDOUT,
-        stdout=log_file,
-    )
+    with open(log_path, "a") as log_file:
+        process = subprocess.Popen(
+            [str(TASKBROKER_BIN), "-c", config_path],
+            stderr=subprocess.STDOUT,
+            stdout=log_file,
+        )
     time.sleep(3)  # give the broker time to connect to the worker and start consuming
     return process
 
@@ -200,9 +200,9 @@ def test_push_postgres_happy_path() -> None:
         pushed_all = wait_until(
             lambda: len(servicer.unique_pushed_ids()) >= num_messages, timeout=60
         )
-        assert (
-            pushed_all
-        ), f"expected {num_messages} unique pushes, got {len(servicer.unique_pushed_ids())}"
+        assert pushed_all, (
+            f"expected {num_messages} unique pushes, got {len(servicer.unique_pushed_ids())}"
+        )
 
         # And each should be marked processing in postgres.
         marked_processing = wait_until(
@@ -268,17 +268,17 @@ def test_push_postgres_failure_reverts_to_pending() -> None:
         process = start_broker(config_path, log_path)
 
         # Wait for all tasks to land in postgres.
-        assert wait_until(
-            lambda: get_num_tasks_in_postgres(pg) == num_messages, timeout=60
-        ), f"expected {num_messages} tasks written, got {get_num_tasks_in_postgres(pg)}"
+        assert wait_until(lambda: get_num_tasks_in_postgres(pg) == num_messages, timeout=60), (
+            f"expected {num_messages} tasks written, got {get_num_tasks_in_postgres(pg)}"
+        )
 
         # The broker should actively push tasks to the (failing) worker. Because
         # failed pushes revert to pending and get re-claimed, the same tasks are
         # retried, so we assert the push path is exercised rather than requiring
         # full unique coverage.
-        assert wait_until(
-            lambda: len(servicer.pushed_ids()) >= 20, timeout=60
-        ), f"expected the broker to attempt pushes, got {len(servicer.pushed_ids())}"
+        assert wait_until(lambda: len(servicer.pushed_ids()) >= 20, timeout=60), (
+            f"expected the broker to attempt pushes, got {len(servicer.pushed_ids())}"
+        )
 
         # Because every push fails, nothing is ever marked processing/complete and
         # no task is lost. Sample the state over a short window to catch transient
@@ -287,9 +287,9 @@ def test_push_postgres_failure_reverts_to_pending() -> None:
             counts = get_num_tasks_in_postgres_group_by_status(pg)
             assert counts.get("Processing", 0) == 0, f"nothing should be processing: {counts}"
             assert counts.get("Complete", 0) == 0, f"nothing should complete: {counts}"
-            assert (
-                get_num_tasks_in_postgres(pg) == num_messages
-            ), f"no task should be lost: {counts}"
+            assert get_num_tasks_in_postgres(pg) == num_messages, (
+                f"no task should be lost: {counts}"
+            )
             time.sleep(0.5)
 
         # Failed pushes revert claimed tasks back to pending, so pending recovers.
@@ -300,8 +300,9 @@ def test_push_postgres_failure_reverts_to_pending() -> None:
         # threads), with headroom for a fresh batch overlapping the previous one.
         max_in_flight = 32 + 8 + 4  # fetch.batch_length + push.queue.size + push.threads
         assert wait_until(
-            lambda: get_num_tasks_in_postgres_by_status(pg, "Pending")
-            >= num_messages - max_in_flight,
+            lambda: (
+                get_num_tasks_in_postgres_by_status(pg, "Pending") >= num_messages - max_in_flight
+            ),
             timeout=30,
         ), (
             "expected claimed tasks to revert back to pending, got "
@@ -368,9 +369,9 @@ def test_push_postgres_upkeep_reverts_expired_claims() -> None:
         process = start_broker(config_path, log_path)
 
         # Wait for all tasks to land in postgres.
-        assert wait_until(
-            lambda: get_num_tasks_in_postgres(pg) == num_messages, timeout=60
-        ), f"expected {num_messages} tasks written, got {get_num_tasks_in_postgres(pg)}"
+        assert wait_until(lambda: get_num_tasks_in_postgres(pg) == num_messages, timeout=60), (
+            f"expected {num_messages} tasks written, got {get_num_tasks_in_postgres(pg)}"
+        )
 
         # Tasks should get claimed as the fetch loop runs.
         assert wait_until(
@@ -464,9 +465,9 @@ def test_push_postgres_shutdown_leaves_no_claims() -> None:
     try:
         process = start_broker(config_path, log_path)
 
-        assert wait_until(
-            lambda: get_num_tasks_in_postgres(pg) == num_messages, timeout=60
-        ), f"expected {num_messages} tasks written, got {get_num_tasks_in_postgres(pg)}"
+        assert wait_until(lambda: get_num_tasks_in_postgres(pg) == num_messages, timeout=60), (
+            f"expected {num_messages} tasks written, got {get_num_tasks_in_postgres(pg)}"
+        )
 
         # One row in a push, one in the queue, and at least one held by the fetch thread
         assert wait_until(
@@ -478,9 +479,9 @@ def test_push_postgres_shutdown_leaves_no_claims() -> None:
         process = None
 
         counts = get_num_tasks_in_postgres_group_by_status(pg)
-        assert counts == {
-            "Pending": num_messages
-        }, f"expected every task back in pending after shutdown: {counts}"
+        assert counts == {"Pending": num_messages}, (
+            f"expected every task back in pending after shutdown: {counts}"
+        )
     finally:
         if process is not None:
             stop_broker(process)

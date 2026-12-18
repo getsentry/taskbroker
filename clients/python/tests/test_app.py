@@ -2,7 +2,7 @@ import msgpack
 import pytest
 from sentry_protos.taskbroker.v1.taskbroker_pb2 import TaskActivation
 
-from taskbroker_client.app import TaskbrokerApp
+from taskbroker_client.app import TaskbrokerApp, import_app
 from taskbroker_client.canary import CANARY_TASK_NAME
 from taskbroker_client.constants import INTERNAL_NAMESPACE
 from taskbroker_client.retry import Retry
@@ -31,6 +31,34 @@ def test_taskregistry_router_str() -> None:
     )
     ns = app.taskregistry.create_namespace("test")
     assert ns.topic == "taskworker"
+
+
+def test_import_app() -> None:
+    app = import_app("examples.app:app")
+    assert app.name == "example-app"
+
+
+def test_import_app_rejects_non_app() -> None:
+    with pytest.raises(TypeError):
+        import_app("examples.app:producer_factory")
+
+
+def test_taskregistry_router_str_rejects_non_router() -> None:
+    with pytest.raises(TypeError):
+        TaskbrokerApp(
+            name="acme",
+            producer_factory=producer_factory,
+            router_class="taskbroker_client.metrics.NoOpMetricsBackend",
+        )
+
+
+def test_metrics_str_rejects_non_backend() -> None:
+    with pytest.raises(TypeError):
+        TaskbrokerApp(
+            name="acme",
+            producer_factory=producer_factory,
+            metrics_class="taskbroker_client.router.DefaultRouter",
+        )
 
 
 def test_set_config() -> None:

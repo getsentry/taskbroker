@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import msgpack
 import pytest
-import sentry_sdk
+import sentry_sdk.traces
 import zstandard as zstd
 from sentry_protos.taskbroker.v1.taskbroker_pb2 import (
     ON_ATTEMPTS_EXCEEDED_DEADLETTER,
@@ -247,7 +247,7 @@ def test_create_activation(task_namespace: TaskNamespace) -> None:
     assert activation.application == "acme"
     assert activation.taskname == "test.no_retry"
     assert activation.namespace == task_namespace.name
-    assert activation.retry_state
+    assert activation.HasField("retry_state")
     assert activation.retry_state.attempts == 0
     assert activation.retry_state.max_attempts == 1
     assert activation.retry_state.on_attempts_exceeded == ON_ATTEMPTS_EXCEEDED_DISCARD
@@ -256,7 +256,7 @@ def test_create_activation(task_namespace: TaskNamespace) -> None:
     assert activation.application == "acme"
     assert activation.taskname == "test.with_retry"
     assert activation.namespace == task_namespace.name
-    assert activation.retry_state
+    assert activation.HasField("retry_state")
     assert activation.retry_state.attempts == 0
     assert activation.retry_state.max_attempts == 3
     assert activation.retry_state.on_attempts_exceeded == ON_ATTEMPTS_EXCEEDED_DEADLETTER
@@ -283,7 +283,7 @@ def test_create_activation(task_namespace: TaskNamespace) -> None:
     assert activation.application == "acme"
     assert activation.taskname == "test.at_most_once"
     assert activation.namespace == task_namespace.name
-    assert activation.retry_state
+    assert activation.HasField("retry_state")
     assert activation.retry_state.at_most_once is True
     assert activation.retry_state.attempts == 0
     assert activation.retry_state.max_attempts == 1
@@ -612,7 +612,9 @@ def test_delay_immediate_mode_with_pass_headers(task_namespace: TaskNamespace) -
         calls.append({"value": value, "headers": headers})
 
     with patch("taskbroker_client.task.ALWAYS_EAGER", True):
-        headers_task.delay("test")  # type: ignore[call-arg]
+        # Task's ParamSpec still lists the `headers` parameter that pass_headers
+        # injects; typing cannot remove a keyword parameter from a ParamSpec.
+        headers_task.delay("test")  # type: ignore[call-arg]  # ty: ignore[missing-argument]
 
     assert len(calls) == 1
     assert calls[0]["value"] == "test"

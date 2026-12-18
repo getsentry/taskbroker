@@ -2,18 +2,31 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Protocol
-
-from redis.client import StrictRedis
-
-if TYPE_CHECKING:
-    try:
-        # redis>=4.1 ships cluster support natively
-        from redis import RedisCluster
-    except ImportError:  # pragma: no cover - redis<4 fallback via the `cluster` extra
-        from rediscluster import RedisCluster
+from typing import Protocol, runtime_checkable
 
 from taskbroker_client.metrics import MetricsBackend
+
+
+class RedisClient(Protocol):
+    """
+    The commands `RunStorage` sends. `StrictRedis` and `RedisCluster` (redis>=4.1,
+    or redis-py-cluster for redis<4) created with `decode_responses=True` match it.
+    """
+
+    def set(
+        self, name: str, value: str, /, *, ex: int | None = None, nx: bool = False
+    ) -> object: ...
+
+    def get(self, name: str, /) -> str | None: ...
+
+    def mget(self, keys: list[str], /) -> list[str | None]: ...
+
+    def delete(self, name: str, /) -> object: ...
+
+
+@runtime_checkable
+class _NonAtomicMget(Protocol):
+    def mget_nonatomic(self, keys: list[str], /) -> list[str | None]: ...
 
 
 class RunStorageProtocol(Protocol):
@@ -111,7 +124,7 @@ class RunStorage(RunStorageProtocol):
     Redis backed scheduler storage
     """
 
-    def __init__(self, metrics: MetricsBackend, redis: RedisCluster | StrictRedis) -> None:
+    def __init__(self, metrics: MetricsBackend, redis: RedisClient) -> None:
         self._redis = redis
         self._metrics = metrics
 
@@ -121,9 +134,8 @@ class RunStorage(RunStorageProtocol):
     def _mget_nonatomic(self, keys: list[str]) -> list[str | None]:
         # We want mget_nonatomic (spelled mget in redis-py-cluster) when dealing
         # with a cluster. For non clusters we want plain mget.
-        mget_nonatomic = getattr(self._redis, "mget_nonatomic", None)
-        if mget_nonatomic is not None:
-            return mget_nonatomic(keys)
+        if isinstance(self._redis, _NonAtomicMget):
+            return self._redis.mget_nonatomic(keys)
         return self._redis.mget(keys)
 
     def set(self, key: str, next_runtime: datetime) -> bool:

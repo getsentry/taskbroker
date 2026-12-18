@@ -166,7 +166,7 @@ class ScheduleRunner:
                 heapq.heappop(self._heap)
                 try:
                     self._try_spawn(entry)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     # Trap errors from spawning/update state so that the heap stays consistent.
                     capture_exception(e)
                 heapq.heappush(self._heap, (entry.remaining_seconds(), entry))

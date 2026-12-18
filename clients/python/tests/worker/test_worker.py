@@ -7,7 +7,7 @@ import random
 import signal
 import threading
 import time
-from collections.abc import Iterator, MutableMapping
+from collections.abc import Generator, Iterator, MutableMapping
 from concurrent.futures import Future
 from datetime import datetime, timezone
 from multiprocessing import Event, get_context
@@ -63,9 +63,11 @@ from taskbroker_client.worker.childtiming import (
     SLOT_WIDTH,
     ChildTimeAccounting,
     ChildTimeWriter,
+    SampleResult,
     new_slot,
 )
 from taskbroker_client.worker.worker import (
+    ChildState,
     PushTaskWorker,
     RequeueException,
     ShutdownSignal,
@@ -439,8 +441,10 @@ class _FakeContext:
         self.processes.append(process)
         return process
 
-    def RawArray(self, typecode: str, size: int) -> Any:
-        return get_context("fork").RawArray(typecode, size)
+    def RawArray(
+        self, typecode_or_type: type[ctypes.c_double], size: int
+    ) -> ctypes.Array[ctypes.c_double]:
+        return get_context("fork").RawArray(typecode_or_type, size)
 
 
 def _make_fake_context_pool(
@@ -453,7 +457,9 @@ def _make_fake_context_pool(
     return TaskWorkerProcessingPool(
         app_module="examples.app:app",
         send_result_fn=lambda x, y: None,
-        mp_context=fake_context,  # type: ignore[arg-type]
+        # _FakeContext stands in for a multiprocessing context; it implements only
+        # the members the pool calls.
+        mp_context=fake_context,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         max_child_task_count=1,
         concurrency=concurrency,
         min_concurrency=min_concurrency,
@@ -1086,7 +1092,7 @@ def _push_worker_grpc_mocks(
     fake_server: mock.MagicMock,
     fake_health: mock.MagicMock,
     handlers: dict[int, Callable[..., None]] | None = None,
-) -> Iterator[mock.MagicMock]:
+) -> Generator[mock.MagicMock | mock.AsyncMock]:
     """
     Patch out everything PushTaskWorker.start() touches apart from its own
     shutdown handling. Yields the mocked pool shutdown.
@@ -1364,7 +1370,7 @@ _TEST_CONTEXT = get_context("fork")
 
 
 def _make_tracked_child(
-    state: str,
+    state: ChildState,
     *,
     busy_since: float | None = None,
     busy_accumulated: float = 0.0,
@@ -1402,13 +1408,13 @@ def _make_tracked_child(
 
     return TrackedChild(
         process=mock.Mock() if process is None else process,
-        state=state,  # type: ignore[arg-type]
+        state=state,
         release=mock.Mock() if release is None else release,
         timing=timing,
     )
 
 
-def _bw(result: Any) -> tuple[float, float]:
+def _bw(result: SampleResult) -> tuple[float, float]:
     """The (busy, wait) pair from a SampleResult, dropping the diagnostics."""
     return (result.busy, result.wait)
 
@@ -1732,7 +1738,7 @@ def test_spawn_children_binds_each_child_to_its_own_timing_slot() -> None:
 
             messages.put(ChildMessage(child_id, "running"))
             # _wait_for blocks, so the closure resolves inside the iteration.
-            _wait_for(lambda: pool._children[child_id].state == "running")
+            _wait_for(lambda: pool._children[child_id].state == "running")  # noqa: B023
             assert pool._children[child_id].timing.shm is shm
 
         # Two children, two slots, and not the same one twice.
@@ -1752,7 +1758,8 @@ def test_spawn_children_give_each_generation_a_clean_slot() -> None:
     try:
         seen = 0
         for _ in range(4):
-            _wait_for(lambda: len(fake_context.processes) == seen + 2)
+            # _wait_for blocks, so the closure resolves inside the iteration.
+            _wait_for(lambda: len(fake_context.processes) == seen + 2)  # noqa: B023
             generation = fake_context.processes[seen:]
             seen += 2
 
@@ -3429,9 +3436,9 @@ def test_child_process_holds_result_until_futures_done(
         observer.join(timeout=5)
         shutdown.set()
 
-    assert (
-        observed_empty_while_pending.is_set()
-    ), "result was pushed before the producer future was resolved"
+    assert observed_empty_while_pending.is_set(), (
+        "result was pushed before the producer future was resolved"
+    )
     result = processed.get(timeout=5)
     assert result.task_id == task.activation.id
     assert result.status == TASK_ACTIVATION_STATUS_COMPLETE
@@ -3488,9 +3495,9 @@ def test_child_process_skip_awaiting_futures_places_result_immediately(
         observer.join(timeout=5)
         shutdown.set()
 
-    assert (
-        observed_result_while_pending.is_set()
-    ), "result was not placed immediately after the task function executed"
+    assert observed_result_while_pending.is_set(), (
+        "result was not placed immediately after the task function executed"
+    )
     result = processed.get(timeout=5)
     assert result.task_id == task.activation.id
     assert result.status == TASK_ACTIVATION_STATUS_COMPLETE

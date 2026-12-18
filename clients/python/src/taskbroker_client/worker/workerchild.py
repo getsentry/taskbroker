@@ -279,7 +279,7 @@ def child_process(
                 [f.result(RESULT_TIMEOUT_SEC) for fut in task.pending_futures.values() for f in fut]
                 produce_status = "success"
             # If any pending producer futures failed, retry the task
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 task.status = TASK_ACTIVATION_STATUS_FAILURE
                 if task.task_func.retry:
                     retry_state = task.inflight.activation.retry_state
@@ -533,7 +533,8 @@ def child_process(
                     next_state = TASK_ACTIVATION_STATUS_RETRY
                 else:
                     next_state = TASK_ACTIVATION_STATUS_FAILURE
-            except Exception as err:
+            # Task functions can raise anything; retry policy decides what happens next.
+            except Exception as err:  # noqa: BLE001
                 retry = task_func.retry
                 captured_error = False
                 should_capture_error = not isinstance(err, task_func.silenced_exceptions)

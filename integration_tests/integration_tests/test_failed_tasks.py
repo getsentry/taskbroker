@@ -74,7 +74,7 @@ def manage_taskworker(
     task = None
 
     # Wait for taskbroker to initialize sqlite and write tasks to it
-    print("[taskworker_0]: Waiting for taskbroker to initialize sqlite " "and write tasks to it...")
+    print("[taskworker_0]: Waiting for taskbroker to initialize sqlite and write tasks to it...")
     while not tasks_written_event.is_set() and not shutdown_event.is_set():
         time.sleep(1)
 
@@ -92,7 +92,9 @@ def manage_taskworker(
             next_task = worker.process_task(task)
             failed_tasks += 1
 
-    except Exception as e:
+    # Worker thread boundary: report the crash and stop this worker; the test
+    # then fails on the tasks it did not process.
+    except Exception as e:  # noqa: BLE001
         print(f"[taskworker_0]: Worker process crashed: {e}")
         return
 
@@ -164,7 +166,7 @@ def manage_taskbroker(
     4. Gracefully shuts down the taskbroker
     """
     with open(log_file_path, "a") as log_file:
-        print(f"[taskbroker_0] Starting taskbroker, writing log file to " f"{log_file_path}")
+        print(f"[taskbroker_0] Starting taskbroker, writing log file to {log_file_path}")
         process = subprocess.Popen(
             [taskbroker_path, "-c", config_file_path],
             stderr=subprocess.STDOUT,
@@ -183,7 +185,7 @@ def manage_taskbroker(
             shutdown_event.set()
         else:
             # Wait for tasks to be processed
-            print("[taskbroker_0]: Waiting for taskworker(s) to finish " "processing...")
+            print("[taskbroker_0]: Waiting for taskworker(s) to finish processing...")
             wait_for_upkeep_to_handle_tasks(taskbroker_config, timeout)
 
         # Stop the taskbroker
@@ -336,7 +338,7 @@ Running test with the following configuration:
         taskbroker_thread.join()
         worker_thread.join()
     except Exception as e:
-        raise Exception(f"Error running taskbroker: {e}")
+        raise Exception(f"Error running taskbroker: {e}") from e
 
     if not tasks_written_event.is_set():
         pytest.fail("Not all messages were written to sqlite.")

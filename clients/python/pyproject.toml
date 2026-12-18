@@ -25,16 +25,14 @@ dev = [
     "sentry-devenv>=1.22.2",
     # redis<4 imports distutils, which Python 3.12 removed. setuptools provides it.
     "setuptools>=80.10.2",
-    "black==26.10.1",
     "prek>=0.5.10",
     "pytest>=8.3.3",
     "pytest-cov>=4.0.0",
-    "flake8>=7.3.0",
-    "isort>=5.13.2",
     "mypy>=1.17.1",
     "time-machine>=2.16.0",
     "types-protobuf>=5.27.0.20240626,<6.0.0",
     "datadog>=0.49",
+    "click>=8.3",
 ]
 [project.optional-dependencies]
 # redis<4 does not bundle cluster support; pull in redis-py-cluster (EOL) for it.
@@ -79,14 +77,3 @@ pythonpath = ["python"]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
-
-[tool.black]
-# File filtering is taken care of in pre-commit.
-line-length = 100
-target-version = ['py313']
-
-[tool.isort]
-profile = "black"
-line_length = 100
-lines_between_sections = 1
-src_paths = ["src", "../../integration_tests"]

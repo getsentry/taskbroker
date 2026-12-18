@@ -441,7 +441,7 @@ class PushTaskWorker:
             while not self._health_check_stop_event.is_set():
                 try:
                     self.client.emit_health_check()
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     logger.warning(
                         "taskworker.worker.health_check.failed",
                         extra={
@@ -800,9 +800,9 @@ class TaskWorker:
         """
         Send a result to the broker and conditionally fetch an additional task. Return a boolean indicating whether the result was sent successfully.
         """
-        assert (
-            len(results) == 1
-        ), "Only one result can be sent at a time with the regular pull client"
+        assert len(results) == 1, (
+            "Only one result can be sent at a time with the regular pull client"
+        )
         self._metrics.distribution(
             "taskworker.worker.complete_duration",
             time.monotonic() - results[0].receive_timestamp,
@@ -1081,7 +1081,7 @@ class TaskWorkerProcessingPool:
                 float(self._processed_tasks.qsize()),
                 tags=tags,
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.debug(
                 "taskworker.worker.queue_gauges.error",
                 extra={"error": e, "processing_pool": self._processing_pool_name},
@@ -1256,7 +1256,7 @@ class TaskWorkerProcessingPool:
             while True:
                 try:
                     self._emit_periodic_metrics()
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     logger.debug(
                         "taskworker.worker.queue_gauges.error",
                         extra={"error": e, "processing_pool": self._processing_pool_name},
@@ -1502,7 +1502,7 @@ class TaskWorkerProcessingPool:
             logger.debug("taskworker.worker.spawn_children_thread.started")
 
             # Queue of incoming message from children
-            messages: multiprocessing.Queue[ChildMessage] = self._mp_context.Queue()
+            messages = self._mp_context.Queue()
 
             while not self._shutdown_event.is_set():
                 self._manage_children_once(messages)

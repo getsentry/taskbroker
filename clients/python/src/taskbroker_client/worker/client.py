@@ -92,7 +92,7 @@ else:
     InterceptorBase = grpc.UnaryUnaryClientInterceptor
     CallFuture = Any
 
-ClientContinuation = Callable[[ClientCallDetails, Message], Any]
+ClientContinuation = Callable[[ClientCallDetails, Message], CallFuture]
 ServerContinuation = Callable[[grpc.HandlerCallDetails], Optional[RpcMethodHandler]]
 Metadata = Sequence[Tuple[str, Union[str, bytes]]]
 

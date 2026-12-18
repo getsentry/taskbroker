@@ -7,11 +7,17 @@ import pytest
 # redis-py only ships RedisCluster from 4.1; the locked dev version may be older.
 pytest.importorskip("redis.cluster")
 
-from redis.cluster import PRIMARY, ClusterNode, NodesManager, RedisCluster  # noqa: E402
-from redis.crc import REDIS_CLUSTER_HASH_SLOTS  # noqa: E402
+# The locked redis 3.5.3 has neither module; importorskip above skips this file there.
+from redis.cluster import (  # ty: ignore[import-not-found]
+    PRIMARY,
+    ClusterNode,
+    NodesManager,
+    RedisCluster,
+)
+from redis.crc import REDIS_CLUSTER_HASH_SLOTS  # ty: ignore[import-not-found]
 
-from taskbroker_client.metrics import NoOpMetricsBackend  # noqa: E402
-from taskbroker_client.scheduler.storage import RunStorage  # noqa: E402
+from taskbroker_client.metrics import NoOpMetricsBackend
+from taskbroker_client.scheduler.storage import RunStorage
 
 
 def _single_server_slots(self: NodesManager) -> None:

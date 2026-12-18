@@ -25,44 +25,37 @@ repos:
       # https://github.com/rust-lang/rustfmt/issues/4485
       entry: rustfmt --edition=2024
 
-    # Configuration for black exists in pyproject.toml,
+    # Configuration for ruff exists in pyproject.toml,
     # but we let pre-commit take care of the file filtering.
-    - id: black
-      name: black
-      entry: .venv/bin/black
+    - id: ruff-format
+      name: ruff format
+      entry: uv run --locked ruff format --check
       language: system
       types_or: [python, pyi]
       require_serial: true
 
-    # Configuration for isort exists in pyproject.toml,
-    # but we let pre-commit take care of the file filtering.
-    - id: isort
-      name: isort
-      entry: isort
+    # `ruff check` also checks import order (I001).
+    - id: ruff
+      name: ruff
+      entry: uv run --locked ruff check
       language: system
-      types: [python]
+      types_or: [python, pyi]
+      require_serial: true
 
-    # Configuration for flake8 exists in setup.cfg,
-    # but we let pre-commit take care of the file filtering.
-    - id: flake8
-      name: flake8
-      entry: flake8
+    # Type checkers check the whole project, so a change to one file can
+    # surface a diagnostic in another.
+    - id: ty
+      name: ty
+      entry: uv run --locked --all-packages ty check
       language: system
-      types: [python]
+      types_or: [python, pyi]
+      pass_filenames: false
       require_serial: true
 
     - id: mypy
-      name: mypy-tests
-      entry: "mypy"
-      files: "^integration_tests/.*"
+      name: mypy
+      entry: uv run --locked --all-packages mypy integration_tests clients/python
       language: system
-      types: [python]
-      require_serial: true
-
-    - id: mypy
-      name: mypy-client
-      entry: "mypy"
-      files: "^clients/python/.*"
-      language: system
-      types: [python]
+      types_or: [python, pyi]
+      pass_filenames: false
       require_serial: true

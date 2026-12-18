@@ -49,7 +49,7 @@ def manage_taskbroker(
     end_of_delay: int,
 ) -> None:
     with open(log_file_path, "a") as log_file:
-        print(f"[taskbroker_0] Starting taskbroker, writing log file to " f"{log_file_path}")
+        print(f"[taskbroker_0] Starting taskbroker, writing log file to {log_file_path}")
         process = subprocess.Popen(
             [taskbroker_path, "-c", config_file_path],
             stderr=subprocess.STDOUT,
@@ -64,22 +64,21 @@ def manage_taskbroker(
             written_tasks = get_num_tasks_in_sqlite(taskbroker_config)
             print(f"[taskbroker_0]: Written {written_tasks} tasks to sqlite.")
             if written_tasks == num_messages:
-                print(
-                    f"[taskbroker_0]: Finishing writting all {num_messages} " "task(s) to sqlite."
-                )
+                print(f"[taskbroker_0]: Finishing writting all {num_messages} task(s) to sqlite.")
                 finished_writing_tasks = True
             time.sleep(1)
 
         if not finished_writing_tasks:
             print(
-                "[taskbroker_0]: Taskbroker was unable to write all tasks to "
-                "sqlite within timeout."
+                "[taskbroker_0]: Taskbroker was unable to write all tasks to sqlite within timeout."
             )
 
         # Keep running taskbroker until:
         # - timeout is reached
         # - all tasks have been moved to pending state
-        print("[taskbroker_0]: Waiting for upkeep to move delayed tasks to " "pending state")
+        print("[taskbroker_0]: Waiting for upkeep to move delayed tasks to pending state")
+        task_count_in_sqlite = get_num_tasks_group_by_status(taskbroker_config)
+        delay_count = task_count_in_sqlite.get("Delay", 0)
         cur_time = time.time()
         while (cur_time < end) and finished_writing_tasks:
             task_count_in_sqlite = get_num_tasks_group_by_status(taskbroker_config)
@@ -141,7 +140,7 @@ def manage_taskbroker(
         try:
             return_code = process.wait(timeout=10)
             assert return_code == 0
-        except Exception:
+        except (subprocess.TimeoutExpired, AssertionError):
             process.kill()
 
 
@@ -261,7 +260,7 @@ Running test with the following configuration:
         taskbroker_thread.start()
         taskbroker_thread.join()
     except Exception as e:
-        raise Exception(f"Error running taskbroker: {e}")
+        raise Exception(f"Error running taskbroker: {e}") from e
 
     with open(results_log_path, "r") as log_file:
         line = log_file.readline()

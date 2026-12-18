@@ -30,7 +30,7 @@ def manage_taskbroker(
     log_file_path: str,
 ) -> None:
     with open(log_file_path, "a") as log_file:
-        print(f"Starting taskbroker {taskbroker_index}, writing log file to " f"{log_file_path}")
+        print(f"Starting taskbroker {taskbroker_index}, writing log file to {log_file_path}")
         for i in range(iterations):
             process = subprocess.Popen(
                 [taskbroker_path, "-c", config_file_path],
@@ -46,7 +46,7 @@ def manage_taskbroker(
             try:
                 return_code = process.wait(timeout=10)
                 assert return_code == 0
-            except Exception:
+            except (subprocess.TimeoutExpired, AssertionError):
                 process.kill()
                 try:
                     process.wait(timeout=10)
@@ -148,7 +148,7 @@ Running test with the following configuration:
             t.join()
 
     except Exception as e:
-        raise Exception(f"Error running taskbroker: {e}")
+        raise Exception(f"Error running taskbroker: {e}") from e
 
     # Validate that all tasks were written once during rebalancing
     attach_db_stmt = "".join(
@@ -182,9 +182,7 @@ Running test with the following configuration:
     print("Query:")
     print(query)
     print("Result:")
-    print(
-        f"{'Partition'.rjust(16)}{'Expected'.rjust(16)}" f"{'Actual'.rjust(16)}{'Diff'.rjust(16)}"
-    )
+    print(f"{'Partition'.rjust(16)}{'Expected'.rjust(16)}{'Actual'.rjust(16)}{'Diff'.rjust(16)}")
     for partition, expected_row_count, actual_row_count, diff in row_count:
         print(
             f"{str(partition).rjust(16)}{str(expected_row_count).rjust(16)}"
@@ -204,13 +202,13 @@ Running test with the following configuration:
     print("Result:")
     print(f"{'Partition'.rjust(16)}{'Offset'.rjust(16)}{'count'.rjust(16)}")
     for partition, offset, count in res:
-        print(f"{str(partition).rjust(16)}{str(offset).rjust(16)}" f"{str(count).rjust(16)}")
+        print(f"{str(partition).rjust(16)}{str(offset).rjust(16)}{str(count).rjust(16)}")
 
     total_row_count = 0
     over_capacity = []
     print("\n======== Number of rows in each taskbroker ========")
     for i, config in enumerate(taskbroker_configs.values()):
-        query = f"SELECT count(*) as count from " f"{config.db_name}.inflight_taskactivations"
+        query = f"SELECT count(*) as count from {config.db_name}.inflight_taskactivations"
         res = cur.execute(query).fetchall()[0][0]
         print(
             f"Consumer {i}: {res}, "

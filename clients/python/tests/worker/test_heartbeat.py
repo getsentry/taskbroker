@@ -18,7 +18,11 @@ from taskbroker_client.worker.worker import PushTaskWorker, TaskWorker, WorkerSe
 
 
 class FakeEvent:
-    """Lets `heartbeat_process` and `_supervise` run a fixed number of iterations."""
+    """Lets `heartbeat_process` and `_supervise` run a fixed number of iterations.
+
+    It implements only `wait` and `is_set`, so passing it where a multiprocessing
+    `Event` is declared needs a type-checker suppression.
+    """
 
     def __init__(self, iterations: int) -> None:
         self.iterations = iterations
@@ -92,7 +96,7 @@ def test_push_heartbeat_process_applies_commands_and_drops_not_found() -> None:
             "test",
             {"a": ""},
             commands,
-            FakeEvent(2),  # type: ignore[arg-type]
+            FakeEvent(2),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         )
 
     assert [sorted(c.args[0]) for c in update.call_args_list] == [["a", "b"], ["b"], ["b"]]
@@ -112,7 +116,7 @@ def test_pull_heartbeat_process_sends_each_id_to_its_host() -> None:
             "test",
             {"a": "broker-0:50051", "b": "broker-1:50051", "c": "broker-0:50051"},
             commands,
-            FakeEvent(0),  # type: ignore[arg-type]
+            FakeEvent(0),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         )
 
     sent = {c.args[0]: sorted(c.args[1]) for c in update.call_args_list}
@@ -139,13 +143,13 @@ def test_tracker_restarts_dead_process_with_tracked_ids() -> None:
     tracker.untrack(["a", "missing"])
 
     # Alive (MagicMock default): left alone.
-    tracker._shutdown_event = FakeEvent(1)  # type: ignore[assignment]
+    tracker._shutdown_event = FakeEvent(1)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
     tracker._supervise()
     assert mp_context.Process.call_count == 1
 
     # Dead: restarted with the parent's tracked ids.
     mp_context.Process.return_value.is_alive.return_value = False
-    tracker._shutdown_event = FakeEvent(1)  # type: ignore[assignment]
+    tracker._shutdown_event = FakeEvent(1)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
     tracker._supervise()
     assert mp_context.Process.call_count == 2
     assert mp_context.Process.call_args.kwargs["args"][4] == {"b": "broker-1:50051"}

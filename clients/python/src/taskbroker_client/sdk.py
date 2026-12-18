@@ -1,7 +1,7 @@
 from contextlib import nullcontext
 from typing import Any, ContextManager
 
-import sentry_sdk
+import sentry_sdk.traces
 from sentry_sdk.scope import Scope
 from sentry_sdk.traces import StreamedSpan
 
@@ -27,7 +27,8 @@ def start_segment(
                 **attributes,
             },
         )
-    except Exception:
+    # A tracing failure must not stop the task, so fall back to no span.
+    except Exception:  # noqa: BLE001
         pass
 
     return nullcontext()
@@ -51,7 +52,8 @@ def start_span(
                 **attributes,
             },
         )
-    except Exception:
+    # A tracing failure must not stop the task, so fall back to no span.
+    except Exception:  # noqa: BLE001
         pass
 
     return nullcontext()

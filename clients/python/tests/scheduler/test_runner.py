@@ -123,9 +123,7 @@ def test_schedulerunner_tick_one_task_time_remaining(
     assert last_run == datetime(2025, 1, 24, 14, 23, 0, tzinfo=UTC)
 
 
-def test_schedulerunner_tick_one_task_spawned(
-    task_app: TaskbrokerApp, run_storage: RunStorage
-) -> None:
+def test_schedulerunner_tick_one_task_spawned(task_app: TaskbrokerApp) -> None:
     run_storage = Mock(spec=RunStorage)
     schedule_set = ScheduleRunner(app=task_app, run_storage=run_storage)
     schedule_set.add(
@@ -162,7 +160,7 @@ def test_schedulerunner_tick_one_task_spawned(
 
 @patch("taskbroker_client.scheduler.runner.capture_checkin")
 def test_schedulerunner_tick_create_checkin(
-    mock_capture_checkin: Mock, task_app: TaskbrokerApp, run_storage: RunStorage
+    mock_capture_checkin: Mock, task_app: TaskbrokerApp
 ) -> None:
     run_storage = Mock(spec=RunStorage)
     schedule_set = ScheduleRunner(app=task_app, run_storage=run_storage)
