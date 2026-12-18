@@ -30,7 +30,7 @@ def main(context: dict[str, str]) -> int:
         (
             f"{reporoot}/.devenv/bin/uv",
             "sync",
-            "--frozen",
+            "--locked",
             "--quiet",
             "--active",
             "--all-packages",
@@ -38,6 +38,16 @@ def main(context: dict[str, str]) -> int:
     )
 
     print("installing prek hooks ...")
-    proc.run((f"{reporoot}/.venv/bin/prek", "install", "--prepare-hooks", "-f"))
+    proc.run(
+        (
+            f"{reporoot}/.devenv/bin/uv",
+            "run",
+            "--locked",
+            "prek",
+            "install",
+            "--prepare-hooks",
+            "-f",
+        ),
+    )
 
     return 0

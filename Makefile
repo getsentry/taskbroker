@@ -5,7 +5,7 @@ setup:
 
 python-venv: ## Build Python virtual environment
 	python -m venv .venv
-	uv sync --all-packages --all-groups
+	uv sync --locked --all-packages
 .PHONY: python-venv
 
 # Builds
@@ -35,8 +35,8 @@ format: ## Run autofix mode for formatting and lint
 	@rustup component add rustfmt 2> /dev/null
 	cargo fmt --all
 	cargo clippy --workspace --all-targets --all-features --no-deps --fix --allow-dirty --allow-staged -- -D warnings
-	uv run ruff check --select I001 --fix
-	uv run ruff format
+	uv run --locked ruff check --select I001 --fix
+	uv run --locked ruff format
 .PHONY: format
 
 # Tests
@@ -46,7 +46,7 @@ unit-test: ## Run unit tests
 .PHONY: unit-test
 
 python-test: ## Run Python client tests
-	cd clients/python && uv run pytest --cov=src/taskbroker_client --cov-report=xml --cov-report=term
+	cd clients/python && uv run --locked pytest --cov=src/taskbroker_client --cov-report=xml --cov-report=term
 .PHONY: python-test
 
 reset-kafka: setup ## Reset kafka
@@ -57,47 +57,47 @@ reset-kafka: setup ## Reset kafka
 .PHONY: reset-kafka
 
 test-rebalance: build reset-kafka ## Run the rebalance integration test
-	python -m pytest integration_tests/integration_tests/test_consumer_rebalancing.py -s
+	uv run --locked pytest integration_tests/integration_tests/test_consumer_rebalancing.py -s
 	rm -r integration_tests/.tests_output/test_consumer_rebalancing
 .PHONY: test-rebalance
 
 test-worker-processing: build reset-kafka ## Run the worker processing integration test
-	python -m pytest integration_tests/integration_tests/test_task_worker_processing.py -s
+	uv run --locked pytest integration_tests/integration_tests/test_task_worker_processing.py -s
 	rm -r integration_tests/.tests_output/test_task_worker_processing
 .PHONY: test-worker-processing
 
 test-upkeep-retry: build reset-kafka ## Run the upkeep retry integration test
-	python -m pytest integration_tests/integration_tests/test_upkeep_retry.py -s
+	uv run --locked pytest integration_tests/integration_tests/test_upkeep_retry.py -s
 	rm -r integration_tests/.tests_output/test_upkeep_retry
 .PHONY: test-upkeep-retry
 
 test-multi-topic: build reset-kafka ## Run the multi-topic consumption integration test
-	python -m pytest integration_tests/integration_tests/test_multi_topic.py -s
+	uv run --locked pytest integration_tests/integration_tests/test_multi_topic.py -s
 	rm -r integration_tests/.tests_output/test_multi_topic
 .PHONY: test-multi-topic
 
 test-upkeep-expiry: build reset-kafka ## Run the upkeep expiry integration test
-	python -m pytest integration_tests/integration_tests/test_upkeep_expiry.py -s
+	uv run --locked pytest integration_tests/integration_tests/test_upkeep_expiry.py -s
 	rm -r integration_tests/.tests_output/test_upkeep_expiry
 .PHONY: test-upkeep-expiry
 
 test-upkeep-delay: build reset-kafka ## Run the upkeep delay integration test
-	python -m pytest integration_tests/integration_tests/test_upkeep_delay.py -s
+	uv run --locked pytest integration_tests/integration_tests/test_upkeep_delay.py -s
 	rm -r integration_tests/.tests_output/test_upkeep_delay
 .PHONY: test-upkeep-delay
 
 test-failed-tasks: build reset-kafka ## Run the failed tasks integration test
-	python -m pytest integration_tests/integration_tests/test_failed_tasks.py -s
+	uv run --locked pytest integration_tests/integration_tests/test_failed_tasks.py -s
 	rm -r integration_tests/.tests_output/test_failed_tasks
 .PHONY: test-failed-tasks
 
 test-heartbeat: build reset-kafka ## Run the task heartbeat integration test
-	python -m pytest integration_tests/integration_tests/test_heartbeat.py -s
+	uv run --locked pytest integration_tests/integration_tests/test_heartbeat.py -s
 	rm -r integration_tests/.tests_output/test_heartbeat
 .PHONY: test-heartbeat
 
 test-push-postgres: build reset-kafka ## Run the postgres-backed push mode integration test
-	python -m pytest integration_tests/integration_tests/test_push_postgres.py -s
+	uv run --locked pytest integration_tests/integration_tests/test_push_postgres.py -s
 	rm -r integration_tests/.tests_output/test_push_postgres
 .PHONY: test-push-postgres
 

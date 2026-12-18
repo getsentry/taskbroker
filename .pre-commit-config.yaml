@@ -29,7 +29,7 @@ repos:
     # but we let pre-commit take care of the file filtering.
     - id: ruff-format
       name: ruff format
-      entry: ruff format --check
+      entry: uv run --locked ruff format --check
       language: system
       types_or: [python, pyi]
       require_serial: true
@@ -37,33 +37,25 @@ repos:
     # `ruff check` also checks import order (I001).
     - id: ruff
       name: ruff
-      entry: ruff check
+      entry: uv run --locked ruff check
       language: system
       types_or: [python, pyi]
       require_serial: true
 
-    # ty checks the whole project, so a change to one file can surface a
-    # diagnostic in another.
+    # Type checkers check the whole project, so a change to one file can
+    # surface a diagnostic in another.
     - id: ty
       name: ty
-      entry: ty check
+      entry: uv run --locked --all-packages ty check
       language: system
       types_or: [python, pyi]
       pass_filenames: false
       require_serial: true
 
     - id: mypy
-      name: mypy-tests
-      entry: "mypy"
-      files: "^integration_tests/.*"
+      name: mypy
+      entry: uv run --locked --all-packages mypy integration_tests clients/python
       language: system
-      types: [python]
-      require_serial: true
-
-    - id: mypy
-      name: mypy-client
-      entry: "mypy"
-      files: "^clients/python/.*"
-      language: system
-      types: [python]
+      types_or: [python, pyi]
+      pass_filenames: false
       require_serial: true
