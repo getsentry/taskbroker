@@ -15,7 +15,7 @@ from multiprocessing.context import ForkContext, ForkServerContext, SpawnContext
 from multiprocessing.process import BaseProcess
 from multiprocessing.synchronize import Event
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Deque, Dict, List, Literal
+from typing import TYPE_CHECKING, Any, Callable, Deque, Dict, List, Literal, override
 from uuid import UUID, uuid4
 
 import grpc
@@ -170,6 +170,7 @@ class WorkerServicer(taskbroker_pb2_grpc.WorkerServiceServicer):
         self.push_task_timeout = push_task_timeout
         self.heartbeats = heartbeats
 
+    @override
     def PushTask(
         self,
         request: PushTaskRequest,

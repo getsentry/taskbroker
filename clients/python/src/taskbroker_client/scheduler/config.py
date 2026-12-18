@@ -3,7 +3,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Mapping
 from datetime import timedelta
-from typing import TypedDict
+from typing import TypedDict, override
 
 
 @dataclasses.dataclass
@@ -22,6 +22,7 @@ class crontab:
     day_of_month: str = "*"
     month_of_year: str = "*"
 
+    @override
     def __str__(self) -> str:
         return (
             f"{self.minute} {self.hour} {self.day_of_month} {self.month_of_year} {self.day_of_week}"

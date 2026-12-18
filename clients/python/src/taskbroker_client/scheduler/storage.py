@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Protocol, runtime_checkable
+from typing import Protocol, override, runtime_checkable
 
 from taskbroker_client.metrics import MetricsBackend
 
@@ -77,6 +77,7 @@ class VolatileRunStorage(RunStorageProtocol):
     def __init__(self) -> None:
         self._data: dict[str, tuple[datetime, datetime]] = {}
 
+    @override
     def set(self, key: str, next_runtime: datetime) -> bool:
         now = datetime.now(tz=UTC)
 
@@ -89,6 +90,7 @@ class VolatileRunStorage(RunStorageProtocol):
             return True
         return False
 
+    @override
     def read(self, key: str) -> datetime | None:
         """
         Retrieve the last run time of a task
@@ -99,6 +101,7 @@ class VolatileRunStorage(RunStorageProtocol):
             return None
         return value[0]
 
+    @override
     def read_many(self, storage_keys: list[str]) -> Mapping[str, datetime | None]:
         """
         Retrieve last run times in bulk.
@@ -114,6 +117,7 @@ class VolatileRunStorage(RunStorageProtocol):
                 results[key] = value[0]
         return results
 
+    @override
     def delete(self, key: str) -> None:
         """remove a task key - mostly for testing."""
         self._data.pop(key, None)
@@ -138,6 +142,7 @@ class RunStorage(RunStorageProtocol):
             return self._redis.mget_nonatomic(keys)
         return self._redis.mget(keys)
 
+    @override
     def set(self, key: str, next_runtime: datetime) -> bool:
         """
         Record a spawn time for a task.
@@ -153,6 +158,7 @@ class RunStorage(RunStorageProtocol):
         result = self._redis.set(self._make_key(key), now.isoformat(), ex=duration, nx=True)
         return bool(result)
 
+    @override
     def read(self, key: str) -> datetime | None:
         """
         Retrieve the last run time of a task
@@ -165,6 +171,7 @@ class RunStorage(RunStorageProtocol):
         self._metrics.incr("taskworker.scheduler.run_storage.read.miss", tags={"taskname": key})
         return None
 
+    @override
     def read_many(
         self,
         storage_keys: list[str],
@@ -204,6 +211,7 @@ class RunStorage(RunStorageProtocol):
             run_times[storage_key] = datetime.fromisoformat(value) if value else None
         return run_times
 
+    @override
     def delete(self, key: str) -> None:
         """remove a task key - mostly for testing."""
         self._redis.delete(self._make_key(key))

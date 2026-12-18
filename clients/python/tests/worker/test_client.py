@@ -8,7 +8,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 from unittest.mock import Mock, patch
 
 import grpc
@@ -123,9 +123,11 @@ class MockGrpcError(grpc.RpcError):
         self._code = code
         self._message = message
 
+    @override
     def code(self) -> grpc.StatusCode:
         return self._code
 
+    @override
     def details(self) -> str:
         return self._message
 
@@ -420,6 +422,7 @@ def test_request_signature_server_interceptor_on_grpc_server(
     received: list[PushTaskRequest] = []
 
     class Worker(WorkerServiceServicer):
+        @override
         def PushTask(
             self, request: PushTaskRequest, context: grpc.ServicerContext
         ) -> PushTaskResponse:

@@ -15,6 +15,7 @@ child processes and needs an app module — mirroring how `worker.py`'s
 import threading
 import time
 from concurrent import futures
+from typing import override
 
 import grpc
 from sentry_protos.taskbroker.v1 import taskbroker_pb2_grpc
@@ -39,6 +40,7 @@ class MockWorkerServicer(taskbroker_pb2_grpc.WorkerServiceServicer):
         # All pushed ids in order (includes duplicates so tests can detect them).
         self.pushed: list[str] = []
 
+    @override
     def PushTask(
         self,
         request: PushTaskRequest,

@@ -8,7 +8,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any, Optional, Sequence, Tuple, Union, override
 
 import grpc
 from google.protobuf.message import Message
@@ -101,6 +101,7 @@ class RequestSignatureInterceptor(InterceptorBase):
     def __init__(self, shared_secret: list[str]):
         self._secret = shared_secret[0].encode("utf-8")
 
+    @override
     def intercept_unary_unary(
         self,
         continuation: ClientContinuation,
@@ -198,6 +199,7 @@ class RequestSignatureServerInterceptor(ServerInterceptor):
     def __init__(self, secrets: list[str]) -> None:
         self._secrets = secrets
 
+    @override
     def intercept_service(
         self, continuation: ServerContinuation, handler_call_details: grpc.HandlerCallDetails
     ) -> Any:

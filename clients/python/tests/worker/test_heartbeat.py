@@ -1,5 +1,6 @@
 import queue
 import time
+from typing import override
 from unittest import mock
 
 import grpc
@@ -36,6 +37,7 @@ class FakeEvent:
 
 
 class UnavailableError(grpc.RpcError):
+    @override
     def code(self) -> grpc.StatusCode:
         return grpc.StatusCode.UNAVAILABLE
 

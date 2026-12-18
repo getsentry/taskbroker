@@ -5,6 +5,8 @@ repos:
     - id: check-executables-have-shebangs
     - id: check-merge-conflict
     - id: check-symlinks
+    - id: check-yaml
+      args: [--allow-multiple-documents]
     - id: end-of-file-fixer
       exclude_types: [svg]
       exclude: "^clients/CHANGELOG.md"

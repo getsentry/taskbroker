@@ -1,4 +1,4 @@
-from typing import Protocol, runtime_checkable
+from typing import Protocol, override, runtime_checkable
 
 
 @runtime_checkable
@@ -15,5 +15,6 @@ class DefaultRouter(TaskRouter):
     Stub router that resolves all namespaces to a default topic
     """
 
+    @override
     def route_namespace(self, name: str) -> str:
         return "taskworker"

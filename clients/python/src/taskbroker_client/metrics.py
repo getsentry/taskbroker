@@ -6,7 +6,7 @@ import time
 from abc import abstractmethod
 from collections.abc import Mapping
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Generator, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Generator, Protocol, override, runtime_checkable
 
 if TYPE_CHECKING:
     from datadog.dogstatsd.base import DogStatsd
@@ -93,6 +93,7 @@ class NoOpMetricsBackend(MetricsBackend):
     Default metrics backend that does not record anything.
     """
 
+    @override
     def gauge(
         self,
         key: str,
@@ -105,6 +106,7 @@ class NoOpMetricsBackend(MetricsBackend):
     ) -> None:
         pass
 
+    @override
     def incr(
         self,
         name: str,
@@ -114,6 +116,7 @@ class NoOpMetricsBackend(MetricsBackend):
     ) -> None:
         pass
 
+    @override
     def distribution(
         self,
         name: str,
@@ -125,6 +128,7 @@ class NoOpMetricsBackend(MetricsBackend):
         pass
 
     @contextmanager
+    @override
     def timer(
         self,
         key: str,
@@ -135,6 +139,7 @@ class NoOpMetricsBackend(MetricsBackend):
         yield None
 
     @contextmanager
+    @override
     def track_memory_usage(
         self,
         key: str,
@@ -238,6 +243,7 @@ class DatadogMetrics(MetricsBackend):
                 sample_rate=rate,
             )
 
+    @override
     def gauge(
         self,
         key: str,
@@ -251,6 +257,7 @@ class DatadogMetrics(MetricsBackend):
         # instance, unit and stacklevel have no DogStatsD equivalent and are ignored.
         self._emit("gauge", key, value, tags, sample_rate)
 
+    @override
     def incr(
         self,
         name: str,
@@ -260,6 +267,7 @@ class DatadogMetrics(MetricsBackend):
     ) -> None:
         self._emit("increment", name, value, tags, sample_rate)
 
+    @override
     def distribution(
         self,
         name: str,
@@ -272,6 +280,7 @@ class DatadogMetrics(MetricsBackend):
         self._emit("distribution", name, value, tags, sample_rate)
 
     @contextmanager
+    @override
     def timer(
         self,
         key: str,
@@ -286,6 +295,7 @@ class DatadogMetrics(MetricsBackend):
             self._emit("timing", key, time.monotonic() - start, tags, sample_rate)
 
     @contextmanager
+    @override
     def track_memory_usage(
         self,
         key: str,

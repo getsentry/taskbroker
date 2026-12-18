@@ -4,8 +4,9 @@ import datetime
 import logging
 from collections.abc import Callable
 from concurrent import futures
-from typing import Any, cast
+from typing import Any, override
 
+from arroyo.backends.abstract import SimpleProducerFuture
 from arroyo.backends.kafka import KafkaPayload
 from arroyo.types import BrokerValue, Topic
 from sentry_protos.taskbroker.v1.taskbroker_pb2 import TaskActivation
@@ -279,9 +280,9 @@ class TaskNamespace:
                 "topic": topic,
             },
         )
-        # We know this type is futures.Future, but cannot assert so,
-        # because it is also mock.Mock in tests.
-        produce_future.add_done_callback(  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
+        if isinstance(produce_future, SimpleProducerFuture):
+            raise TypeError("Producer returned a SimpleProducerFuture, which has no done callbacks")
+        produce_future.add_done_callback(
             lambda future: self._handle_produce_future(
                 future=future,
                 tags={
@@ -297,7 +298,7 @@ class TaskNamespace:
             except Exception:
                 logger.exception("Failed to wait for delivery")
 
-        return cast(ProducerFuture, produce_future)
+        return produce_future
 
     def _producer(self, topic: str) -> ProducerProtocol:
         if topic not in self._producers:
@@ -317,9 +318,11 @@ class ExternalNamespace(TaskNamespace):
     """
 
     @property
+    @override
     def topic(self) -> str:
         return self.router.route_namespace(f"{self.application}:{self.name}")
 
+    @override
     def register(
         self,
         *,

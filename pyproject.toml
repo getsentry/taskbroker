@@ -87,6 +87,7 @@ respect-type-ignore-comments = false
 blanket-ignore-comment = "error"
 disjoint-cast = "error"
 dynamic-function-decorator-return = "error"
+missing-override-decorator = "error"
 missing-type-argument = "error"
 possibly-unresolved-reference = "error"
 unsound-assignment = "error"
@@ -109,7 +110,7 @@ unsafe-fixes = false
 
 [tool.ruff.lint]
 select = [
-    "F", "B", "BLE001", "PLE", "YTT", "I001",
+    "F", "B", "BLE001", "PLE", "PGH003", "YTT", "I001",
     "E722", "E902", "W605",
     "E401", "E402", "E711", "E712", "E713", "E714", "E721", "E731", "E741", "E742", "E743",
     "ANN001", "ANN002", "ANN003", "ANN201",
