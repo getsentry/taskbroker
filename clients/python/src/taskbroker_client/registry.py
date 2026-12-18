@@ -11,11 +11,7 @@ from arroyo.types import BrokerValue, Topic
 from sentry_protos.taskbroker.v1.taskbroker_pb2 import TaskActivation
 from sentry_sdk.consts import OP, SPANDATA
 
-from taskbroker_client.constants import (
-    DEFAULT_PROCESSING_DEADLINE,
-    INTERNAL_NAMESPACE,
-    CompressionType,
-)
+from taskbroker_client.constants import DEFAULT_PROCESSING_DEADLINE, INTERNAL_NAMESPACE
 from taskbroker_client.metrics import MetricsBackend
 from taskbroker_client.retry import LastAction, Retry
 from taskbroker_client.router import TaskRouter
@@ -92,7 +88,6 @@ class TaskNamespace:
         expires: int | datetime.timedelta | None,
         processing_deadline_duration: int | datetime.timedelta | None,
         at_most_once: bool,
-        compression_type: CompressionType,
         heartbeat: int | datetime.timedelta | None,
     ) -> None:
         """
@@ -121,8 +116,6 @@ class TaskNamespace:
             or self.default_processing_deadline_duration != DEFAULT_PROCESSING_DEADLINE
         ):
             from_topic_config.append("processing_deadline_duration")
-        if compression_type != CompressionType.PLAINTEXT:
-            from_topic_config.append("compression_type")
         if from_topic_config:
             raise ValueError(
                 f"Task {name!r} in raw-mode namespace {self.name!r} sets "
@@ -159,7 +152,6 @@ class TaskNamespace:
         processing_deadline_duration: int | datetime.timedelta | None = None,
         at_most_once: bool = False,
         wait_for_delivery: bool = False,
-        compression_type: CompressionType = CompressionType.PLAINTEXT,
         report_timeout_errors: bool = True,
         silenced_exceptions: tuple[type[BaseException], ...] | None = None,
         pass_headers: bool = False,
@@ -189,8 +181,6 @@ class TaskNamespace:
         wait_for_delivery: bool
             If true, the task will wait for the delivery report to be received
             before returning.
-        compression_type: CompressionType
-            Ignored. Task parameters are always compressed with zstd.
         report_timeout_errors: bool
             Enable reporting of ProcessingDeadlineExceededError to Sentry.
         silenced_exceptions: tuple[type[BaseException], ...] | None
@@ -215,7 +205,6 @@ class TaskNamespace:
                     expires=expires,
                     processing_deadline_duration=processing_deadline_duration,
                     at_most_once=at_most_once,
-                    compression_type=compression_type,
                     heartbeat=heartbeat,
                 )
             task = Task(
@@ -229,7 +218,6 @@ class TaskNamespace:
                 ),
                 at_most_once=at_most_once,
                 wait_for_delivery=wait_for_delivery,
-                compression_type=compression_type,
                 report_timeout_errors=report_timeout_errors,
                 silenced_exceptions=silenced_exceptions,
                 pass_headers=pass_headers,
@@ -329,7 +317,6 @@ class ExternalNamespace(TaskNamespace):
         processing_deadline_duration: int | datetime.timedelta | None = None,
         at_most_once: bool = False,
         wait_for_delivery: bool = False,
-        compression_type: CompressionType = CompressionType.PLAINTEXT,
         report_timeout_errors: bool = True,
         silenced_exceptions: tuple[type[BaseException], ...] | None = None,
         pass_headers: bool = False,
@@ -359,8 +346,6 @@ class ExternalNamespace(TaskNamespace):
         wait_for_delivery: bool
             If true, the task will wait for the delivery report to be received
             before returning.
-        compression_type: CompressionType
-            Ignored. Task parameters are always compressed with zstd.
         report_timeout_errors: bool
             Enable reporting of ProcessingDeadlineExceededError to Sentry.
         silenced_exceptions: tuple[type[BaseException], ...] | None
@@ -382,7 +367,6 @@ class ExternalNamespace(TaskNamespace):
                 ),
                 at_most_once=at_most_once,
                 wait_for_delivery=wait_for_delivery,
-                compression_type=compression_type,
                 report_timeout_errors=report_timeout_errors,
                 silenced_exceptions=silenced_exceptions,
                 pass_headers=pass_headers,
