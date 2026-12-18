@@ -59,7 +59,14 @@ def retry_task(exc: Exception | None = None, raise_on_no_retries: bool = True) -
 
 
 class Retry:
-    """Used with tasks to define the retry policy for a task"""
+    """Used with tasks to define the retry policy for a task.
+
+    While attempts remain, a task retries when it raises RetryTaskError, when it
+    exceeds its processing deadline, or when it raises an exception listed in `on`.
+    Any other exception fails the task on that attempt, so `Retry(times=3)` alone
+    does not retry lock, database, or network errors. List the specific transient
+    exceptions in `on` rather than `Exception`, which retries real bugs too.
+    """
 
     def __init__(
         self,
@@ -81,6 +88,9 @@ class Retry:
         # starts at 1.
         return state.attempts >= (self._times - 1)
 
+    def ignores(self, exc: BaseException) -> bool:
+        return isinstance(exc, self._denied_exception_types)
+
     def should_retry(self, state: RetryState, exc: BaseException) -> bool:
         # If there are no retries remaining we should not retry
         if self.max_attempts_reached(state):
@@ -91,7 +101,7 @@ class Retry:
             return True
 
         # No retries for types on the ignore list
-        if isinstance(exc, self._denied_exception_types):
+        if self.ignores(exc):
             return False
 
         # In the retry allow list or processing deadline is exceeded

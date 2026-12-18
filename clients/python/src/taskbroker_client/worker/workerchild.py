@@ -35,6 +35,7 @@ from sentry_sdk.crons import MonitorStatus, capture_checkin
 
 from taskbroker_client.app import import_app
 from taskbroker_client.constants import CompressionType
+from taskbroker_client.metrics import MetricsBackend
 from taskbroker_client.retry import NoRetriesRemainingError
 from taskbroker_client.sdk import start_segment, start_span
 from taskbroker_client.state import clear_current_task, current_task, set_current_task
@@ -165,6 +166,33 @@ def _log_task_retry_exhausted(
             "retry_max_attempts": activation.retry_state.max_attempts,
         },
     )
+
+
+def _record_retry_skipped(
+    metrics: MetricsBackend,
+    activation: TaskActivation,
+    err: BaseException,
+    processing_pool_name: str,
+    log: bool,
+) -> None:
+    metrics.incr(
+        "taskworker.task.retry_skipped",
+        tags={
+            "namespace": activation.namespace,
+            "taskname": activation.taskname,
+            "processing_pool": processing_pool_name,
+            "exception_type": type(err).__name__,
+        },
+    )
+    if log:
+        logger.warning(
+            "taskworker.task.retry_skipped",
+            extra={
+                **_task_failure_extra(activation, err, processing_pool_name),
+                "retry_attempts": activation.retry_state.attempts,
+                "retry_max_attempts": activation.retry_state.max_attempts,
+            },
+        )
 
 
 @dataclass(frozen=True)
@@ -574,6 +602,17 @@ def child_process(
                         # In this branch, all exceptions should be either
                         #  captured or silenced.
                         captured_error = True
+                    elif not retry.ignores(err):
+                        # Attempts remain but the exception is not in `on`, so the
+                        # task fails now. Owners only learn which errors to add to
+                        # `on` if this is visible.
+                        _record_retry_skipped(
+                            metrics,
+                            inflight.activation,
+                            err,
+                            processing_pool_name,
+                            log=should_capture_error,
+                        )
 
                 if (
                     should_capture_error
