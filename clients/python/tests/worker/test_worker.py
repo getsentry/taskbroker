@@ -3047,6 +3047,105 @@ def test_child_process_silenced_timeout(mock_logger: mock.Mock) -> None:
     assert failed_calls == []
 
 
+def _run_child_with_metrics(
+    taskname: str, retry_state: RetryState
+) -> tuple[ProcessingResult, mock.Mock]:
+    from examples.app import app
+
+    activation = InflightTaskActivation(
+        host="localhost:50051",
+        receive_timestamp=0,
+        activation=TaskActivation(
+            id=uuid4().hex,
+            taskname=taskname,
+            namespace="examples",
+            parameters_bytes=msgpack.packb({"args": [], "kwargs": {}}, use_bin_type=True),
+            processing_deadline_duration=100000,
+            retry_state=retry_state,
+        ),
+    )
+    todo: queue.Queue[InflightTaskActivation] = queue.Queue()
+    processed: queue.Queue[ProcessingResult] = queue.Queue()
+    todo.put(activation)
+    with mock.patch.object(app, "metrics") as mock_metrics:
+        child_process(
+            "examples.app:app",
+            todo,
+            processed,
+            Event(),
+            max_task_count=1,
+            processing_pool_name="test",
+            process_type="fork",
+            skip_awaiting_futures=False,
+            future_checking_frequency=0.1,
+        )
+    return processed.get(), mock_metrics
+
+
+@mock.patch("taskbroker_client.worker.workerchild.logger")
+def test_child_process_records_retry_skipped(mock_logger: mock.Mock) -> None:
+    result, mock_metrics = _run_child_with_metrics(
+        "examples.retry_not_on", RetryState(attempts=0, max_attempts=2)
+    )
+
+    assert result.status == TASK_ACTIVATION_STATUS_FAILURE
+    assert [
+        c.kwargs["tags"] for c in _incr_calls(mock_metrics, "taskworker.task.retry_skipped")
+    ] == [
+        {
+            "namespace": "examples",
+            "taskname": "examples.retry_not_on",
+            "processing_pool": "test",
+            "exception_type": "ValueError",
+        }
+    ]
+    warning_calls = [
+        c
+        for c in mock_logger.warning.call_args_list
+        if c.args[0] == "taskworker.task.retry_skipped"
+    ]
+    assert len(warning_calls) == 1
+    extra = warning_calls[0].kwargs["extra"]
+    assert extra["exception_type"] == "ValueError"
+    assert extra["retry_attempts"] == 0
+    assert extra["retry_max_attempts"] == 2
+
+
+@mock.patch("taskbroker_client.worker.workerchild.logger")
+def test_child_process_retry_skipped_silenced_records_metric_only(mock_logger: mock.Mock) -> None:
+    result, mock_metrics = _run_child_with_metrics(
+        "examples.will_fail_with_silenced_exception", RetryState(attempts=0, max_attempts=2)
+    )
+
+    assert result.status == TASK_ACTIVATION_STATUS_FAILURE
+    assert len(_incr_calls(mock_metrics, "taskworker.task.retry_skipped")) == 1
+    assert not [
+        c
+        for c in mock_logger.warning.call_args_list
+        if c.args[0] == "taskworker.task.retry_skipped"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("taskname", "retry_state"),
+    [
+        pytest.param(
+            "examples.retry_ignored", RetryState(attempts=0, max_attempts=2), id="ignored"
+        ),
+        pytest.param(
+            "examples.retry_not_on", RetryState(attempts=1, max_attempts=2), id="last_attempt"
+        ),
+        pytest.param("examples.retry_task", RetryState(attempts=0, max_attempts=2), id="retried"),
+    ],
+)
+def test_child_process_does_not_record_retry_skipped(
+    taskname: str, retry_state: RetryState
+) -> None:
+    _, mock_metrics = _run_child_with_metrics(taskname, retry_state)
+
+    assert _incr_calls(mock_metrics, "taskworker.task.retry_skipped") == []
+
+
 @mock.patch("taskbroker_client.worker.workerchild.sentry_sdk.capture_exception")
 def test_child_process_silenced_exception_with_retries(mock_capture: mock.Mock) -> None:
     todo: queue.Queue[InflightTaskActivation] = queue.Queue()
