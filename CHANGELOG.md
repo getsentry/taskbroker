@@ -1,4 +1,10 @@
 # Changelog
+## 26.12.1
+
+### Bug Fixes 🐛
+
+- (push) Count batched updates per query in claim lease by @lvthanh03 in [#895](https://github.com/getsentry/taskbroker/pull/895)
+
 ## 26.12.0
 
 ### New Features ✨
