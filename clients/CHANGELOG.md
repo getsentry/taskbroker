@@ -1,4 +1,10 @@
 # Changelog
+## 0.20.42
+
+### Bug Fixes 🐛
+
+- (client) Accept redis-py clients in RunStorage's type by @untitaker with @sentry-junior in [#902](https://github.com/getsentry/taskbroker/pull/902)
+
 ## 0.20.41
 
 ### Internal Changes 🔧
