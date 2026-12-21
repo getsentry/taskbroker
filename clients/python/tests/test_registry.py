@@ -155,7 +155,7 @@ def test_namespace_send_task_no_retry() -> None:
     assert proto_message == activation.SerializeToString()
 
 
-def test_namespace_send_task_with_compression() -> None:
+def test_namespace_send_task_compresses_parameters() -> None:
     namespace = TaskNamespace(
         name="tests",
         application="acme",
@@ -165,40 +165,11 @@ def test_namespace_send_task_with_compression() -> None:
         retry=None,
     )
 
-    @namespace.register(name="test.compression_task", compression_type=CompressionType.ZSTD)
+    @namespace.register(name="test.compression_task")
     def simple_task_with_compression(param: str) -> None:
         raise NotImplementedError
 
     activation = simple_task_with_compression.create_activation(
-        args=["test_arg"], kwargs={"test_key": "test_value"}
-    )
-
-    assert activation.headers.get("compression-type") == CompressionType.ZSTD.value
-
-    expected_params = {"args": ["test_arg"], "kwargs": {"test_key": "test_value"}}
-
-    decompressed_data = zstd.decompress(activation.parameters_bytes)
-    actual_params = msgpack.unpackb(decompressed_data, raw=False)
-
-    assert actual_params == expected_params
-    assert activation.parameters == ""
-
-
-def test_namespace_send_task_compresses_plaintext_task() -> None:
-    namespace = TaskNamespace(
-        name="tests",
-        application="acme",
-        producer_factory=producer_factory,
-        router=DefaultRouter(),
-        metrics=NoOpMetricsBackend(),
-        retry=None,
-    )
-
-    @namespace.register(name="test.plaintext_task", compression_type=CompressionType.PLAINTEXT)
-    def plaintext_task(param: str) -> None:
-        raise NotImplementedError
-
-    activation = plaintext_task.create_activation(
         args=["test_arg"], kwargs={"test_key": "test_value"}
     )
 
@@ -442,7 +413,6 @@ def test_raw_mode_namespace_rejects_second_task() -> None:
     [
         pytest.param({"expires": 60}, id="expires"),
         pytest.param({"processing_deadline_duration": 90}, id="processing_deadline_duration"),
-        pytest.param({"compression_type": CompressionType.ZSTD}, id="compression_type"),
     ],
 )
 def test_raw_mode_namespace_rejects_topic_config_params(kwargs: dict[str, Any]) -> None:

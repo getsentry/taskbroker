@@ -98,7 +98,6 @@ class Task(Generic[P, R]):
         processing_deadline_duration: int | datetime.timedelta | None = None,
         at_most_once: bool = False,
         wait_for_delivery: bool = False,
-        compression_type: CompressionType = CompressionType.PLAINTEXT,
         report_timeout_errors: bool = True,
         silenced_exceptions: tuple[type[BaseException], ...] | None = None,
         pass_headers: bool = False,
@@ -136,7 +135,6 @@ class Task(Generic[P, R]):
         self._retry = retry
         self.at_most_once = at_most_once
         self.wait_for_delivery = wait_for_delivery
-        self.compression_type = compression_type
         self.report_timeout_errors = report_timeout_errors
         self.silenced_exceptions = silenced_exceptions or ()
         self.pass_headers = pass_headers
@@ -387,8 +385,7 @@ class Task(Generic[P, R]):
                 tags=self._producer_metric_tags(),
             )
 
-        # Parameters are always zstd-compressed, whatever their size or the task's
-        # `compression_type`, to keep activations small in the broker's store.
+        # Always compress parameters to keep activations small in the broker's store.
         headers["compression-type"] = CompressionType.ZSTD.value
         start_time = time.perf_counter()
         parameters_bytes_val = zstd.compress(msgpack_bytes)
