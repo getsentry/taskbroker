@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Protocol, runtime_checkable
 
@@ -20,7 +20,7 @@ class RedisClient(Protocol):
 
     def get(self, name: str, /) -> bytes | str | None: ...
 
-    def mget(self, keys: list[str], /) -> list[bytes | str | None]: ...
+    def mget(self, keys: list[str], /) -> Sequence[bytes | str | None]: ...
 
     def delete(self, name: str, /) -> object: ...
 
@@ -33,7 +33,7 @@ def _parse_run_time(value: bytes | str) -> datetime:
 
 @runtime_checkable
 class _NonAtomicMget(Protocol):
-    def mget_nonatomic(self, keys: list[str], /) -> list[bytes | str | None]: ...
+    def mget_nonatomic(self, keys: list[str], /) -> Sequence[bytes | str | None]: ...
 
 
 class RunStorageProtocol(Protocol):
@@ -138,7 +138,7 @@ class RunStorage(RunStorageProtocol):
     def _make_key(self, key: str) -> str:
         return f"tw:scheduler:{key}"
 
-    def _mget_nonatomic(self, keys: list[str]) -> list[bytes | str | None]:
+    def _mget_nonatomic(self, keys: list[str]) -> Sequence[bytes | str | None]:
         # We want mget_nonatomic (spelled mget in redis-py-cluster) when dealing
         # with a cluster. For non clusters we want plain mget.
         if isinstance(self._redis, _NonAtomicMget):
