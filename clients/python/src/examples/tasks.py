@@ -72,6 +72,16 @@ def will_retry(failure: str) -> None:
     logger.debug("got %s", failure)
 
 
+@exampletasks.register(name="examples.retry_not_on", retry=Retry(times=2))
+def retry_not_on() -> None:
+    raise ValueError("not in on")
+
+
+@exampletasks.register(name="examples.retry_ignored", retry=Retry(times=2, ignore=(ValueError,)))
+def retry_ignored() -> None:
+    raise ValueError("ignored")
+
+
 @exampletasks.register(name="examples.timed")
 def timed_task(sleep_seconds: float | str, *args: list[Any], **kwargs: dict[str, Any]) -> None:
     sleep(float(sleep_seconds))
