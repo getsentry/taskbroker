@@ -54,6 +54,20 @@ def test_runstorage_double_set(run_storage: RunStorage) -> None:
         assert second is False, "writing a key that exists should fail"
 
 
+def test_runstorage_read_without_decode_responses() -> None:
+    redis = StrictRedis(host="localhost", port=6379)
+    redis.flushdb()
+    run_storage = RunStorage(metrics=NoOpMetricsBackend(), redis=redis)
+    with freeze_time("2025-07-19 14:25:00"):
+        now = datetime.now(tz=UTC)
+        run_storage.set("test:do_stuff", now + timedelta(minutes=5))
+
+        assert run_storage.read("test:do_stuff") == now
+        assert run_storage.read_many(["entry:test:do_stuff:300"]) == {
+            "entry:test:do_stuff:300": now
+        }
+
+
 def test_schedulerunner_add_invalid(task_app: TaskbrokerApp) -> None:
     run_storage = Mock(spec=RunStorage)
     schedule_set = ScheduleRunner(app=task_app, run_storage=run_storage)
