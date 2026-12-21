@@ -1,6 +1,6 @@
 [project]
 name = "taskbroker-client"
-version = "0.20.40"
+version = "0.20.41"
 description = "Taskbroker python client and worker runtime"
 readme = "README.md"
 requires-python = ">=3.13"

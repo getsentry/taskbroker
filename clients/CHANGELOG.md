@@ -1,4 +1,13 @@
 # Changelog
+## 0.20.41
+
+### Internal Changes 🔧
+
+- (client) Remove the compression_type task option by @untitaker with @sentry-junior in [#894](https://github.com/getsentry/taskbroker/pull/894)
+- (craft) Stop publishing to internal pypi by @joshuarli with @sentry-junior in [#899](https://github.com/getsentry/taskbroker/pull/899)
+- (deps) Install from public PyPI unless a package needs internal wheels by @joshuarli with @sentry-junior in [#897](https://github.com/getsentry/taskbroker/pull/897)
+- (python) Adopt strict ty and ruff, ruff format, retire flake8, black and isort by @joshuarli with @sentry-junior in [#889](https://github.com/getsentry/taskbroker/pull/889)
+
 ## 0.20.40
 
 ### Breaking Changes 🛠
