@@ -1,4 +1,10 @@
 # Changelog
+## 0.20.43
+
+### Bug Fixes 🐛
+
+- (client) Type RedisClient's mget results as a Sequence by @untitaker with @sentry-junior in [#903](https://github.com/getsentry/taskbroker/pull/903)
+
 ## 0.20.42
 
 ### Bug Fixes 🐛

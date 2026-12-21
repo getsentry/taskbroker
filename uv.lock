@@ -790,7 +790,7 @@ dev = [
 
 [[package]]
 name = "taskbroker-client"
-version = "0.20.42"
+version = "0.20.43"
 source = { editable = "clients/python" }
 dependencies = [
     { name = "confluent-kafka" },
