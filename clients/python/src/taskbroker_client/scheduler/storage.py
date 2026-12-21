@@ -10,23 +10,30 @@ from taskbroker_client.metrics import MetricsBackend
 class RedisClient(Protocol):
     """
     The commands `RunStorage` sends. `StrictRedis` and `RedisCluster` (redis>=4.1,
-    or redis-py-cluster for redis<4) created with `decode_responses=True` match it.
+    or redis-py-cluster for redis<4) match it. Reads are typed `bytes | str` because
+    redis-py's annotations don't depend on `decode_responses`.
     """
 
     def set(
         self, name: str, value: str, /, *, ex: int | None = None, nx: bool = False
     ) -> object: ...
 
-    def get(self, name: str, /) -> str | None: ...
+    def get(self, name: str, /) -> bytes | str | None: ...
 
-    def mget(self, keys: list[str], /) -> list[str | None]: ...
+    def mget(self, keys: list[str], /) -> list[bytes | str | None]: ...
 
     def delete(self, name: str, /) -> object: ...
 
 
+def _parse_run_time(value: bytes | str) -> datetime:
+    if isinstance(value, bytes):
+        value = value.decode()
+    return datetime.fromisoformat(value)
+
+
 @runtime_checkable
 class _NonAtomicMget(Protocol):
-    def mget_nonatomic(self, keys: list[str], /) -> list[str | None]: ...
+    def mget_nonatomic(self, keys: list[str], /) -> list[bytes | str | None]: ...
 
 
 class RunStorageProtocol(Protocol):
@@ -131,7 +138,7 @@ class RunStorage(RunStorageProtocol):
     def _make_key(self, key: str) -> str:
         return f"tw:scheduler:{key}"
 
-    def _mget_nonatomic(self, keys: list[str]) -> list[str | None]:
+    def _mget_nonatomic(self, keys: list[str]) -> list[bytes | str | None]:
         # We want mget_nonatomic (spelled mget in redis-py-cluster) when dealing
         # with a cluster. For non clusters we want plain mget.
         if isinstance(self._redis, _NonAtomicMget):
@@ -160,7 +167,7 @@ class RunStorage(RunStorageProtocol):
         """
         result = self._redis.get(self._make_key(key))
         if result:
-            return datetime.fromisoformat(result)
+            return _parse_run_time(result)
 
         self._metrics.incr("taskworker.scheduler.run_storage.read.miss", tags={"taskname": key})
         return None
@@ -201,7 +208,7 @@ class RunStorage(RunStorageProtocol):
                 value = compat_val
             if value is None:
                 value = legacy_val
-            run_times[storage_key] = datetime.fromisoformat(value) if value else None
+            run_times[storage_key] = _parse_run_time(value) if value else None
         return run_times
 
     def delete(self, key: str) -> None:
