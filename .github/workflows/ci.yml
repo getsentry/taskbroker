@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
           persist-credentials: false
-          # `prek run --last-commit` diffs HEAD against its first parent.
+          # On PRs, HEAD is a merge commit and HEAD^1 is the base branch, so 2 covers the whole PR.
           fetch-depth: 2
 
       - name: Install cmake
@@ -73,7 +73,7 @@ jobs:
             # On main branch, run on all files to catch any formatting drift
             uv run --locked prek run --all-files
           else
-            # On PRs, run only on changed files. HEAD is the merge commit.
+            # On PRs, run only on changed files.
             uv run --locked prek run --last-commit
           fi
 
