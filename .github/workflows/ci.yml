@@ -16,21 +16,18 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     env:
       # Clippy 1.99 reports false positives in async_trait-generated code.
       # https://github.com/rust-lang/rust-clippy/issues/17529
       RUSTUP_TOOLCHAIN: "1.98.1"
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
-
-      - name: Get changed files
-        id: changes
-        uses: dorny/paths-filter@0bc4621a3135347011ad047f9ecf449bf72ce2bd # v3.0.0
         with:
-          list-files: json
-          filters: |
-            all:
-              - added|modified: '**/*'
+          persist-credentials: false
+          # On PRs, HEAD is a merge commit and HEAD^1 is the base branch, so 2 covers the whole PR.
+          fetch-depth: 2
 
       - name: Install cmake
         uses: lukka/get-cmake@28983e0d3955dba2bb0a6810caae0c6cf268ec0c # latest
@@ -71,26 +68,29 @@ jobs:
 
       - name: Run prek
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             # On main branch, run on all files to catch any formatting drift
             uv run --locked prek run --all-files
           else
-            # On PRs, run only on changed files
-            jq '.[]' --raw-output <<< '${{steps.changes.outputs.all_files}}' |
-              xargs uv run --locked prek run --files
+            # On PRs, run only on changed files.
+            uv run --locked prek run --last-commit
           fi
 
   python-client-lint:
     name: Python Client Lint
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read # lists changed files
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          persist-credentials: false
 
       - name: Get changed Python client files
         id: changes
         uses: dorny/paths-filter@0bc4621a3135347011ad047f9ecf449bf72ce2bd # v3.0.0
         with:
-          list-files: json
           filters: |
             python:
               - added|modified: 'clients/python/**'
@@ -126,9 +126,7 @@ jobs:
 
       - name: Run prek on Python client files
         if: steps.changes.outputs.python == 'true'
-        run: |
-          jq '.[]' --raw-output <<< '${{steps.changes.outputs.python_files}}' |
-            xargs uv run --locked prek run --files
+        run: uv run --locked prek run --directory clients/python
 
   python-client-test:
     name: Python Client Tests
