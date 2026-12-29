@@ -3,3 +3,4 @@ brew 'rustup'
 brew 'cmake'
 # rdkafka's `ssl` feature (Cargo.toml) links openssl-sys against a system OpenSSL; macOS ships none
 brew 'openssl'
+brew 'uv'

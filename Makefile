@@ -1,6 +1,10 @@
 # Development
-setup:
-	@test -n "$$CI" || devenv sync
+setup: ## Install the Rust toolchain, Python tools and git hooks (CI installs its own)
+ifndef CI
+	rustup toolchain install stable --profile minimal --component rustfmt --component clippy --no-self-update
+	uv sync --locked --all-packages
+	uv run --locked prek install --prepare-hooks -f
+endif
 .PHONY: setup
 
 python-venv: ## Build Python virtual environment

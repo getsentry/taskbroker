@@ -670,19 +670,6 @@ wheels = [
 ]
 
 [[package]]
-name = "sentry-devenv"
-version = "1.22.2"
-source = { registry = "https://sfw.security.sentry.io/pypi/simple" }
-dependencies = [
-    { name = "sentry-sdk" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://sfw.security.sentry.io/pypi/packages/ce/ef/fb1a005410a81096a90259bb593c1149209ff2bcd58bfa5d6ab5c2f098a7/sentry_devenv-1.22.2.tar.gz", hash = "sha256:b16cb990caa80f665472230646e7937a9e2d3cf4726c01160e8b4cdbfe156fb7", size = 49252, upload-time = "2025-08-12T23:03:22.876Z" }
-wheels = [
-    { url = "https://sfw.security.sentry.io/pypi/packages/30/c5/9d6e52ab338f2b7e1dd60380fc7e694fcb8f037f8ddab343d9d1eacc7d83/sentry_devenv-1.22.2-py3-none-any.whl", hash = "sha256:0ecd7c5793ee44a6fe401991589fae2a53e7d4dd0506d031994a00fe82e22390", size = 67554, upload-time = "2025-08-12T23:03:21.952Z" },
-]
-
-[[package]]
 name = "sentry-protos"
 version = "0.106.0"
 source = { registry = "https://sfw.security.sentry.io/pypi/simple" }
@@ -759,7 +746,6 @@ dev = [
     { name = "pytest" },
     { name = "pyyaml" },
     { name = "ruff" },
-    { name = "sentry-devenv" },
     { name = "sentry-protos" },
     { name = "ty" },
     { name = "types-protobuf" },
@@ -781,7 +767,6 @@ dev = [
     { name = "pytest", specifier = ">=9.0.3" },
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "ruff", specifier = "==0.17.7" },
-    { name = "sentry-devenv", specifier = ">=1.22.2" },
     { name = "sentry-protos", specifier = ">=0.22.1" },
     { name = "ty", specifier = "==1.4.0" },
     { name = "types-protobuf", specifier = ">=5.27.0.20240626,<6.0.0" },
@@ -828,7 +813,6 @@ dev = [
     { name = "prek" },
     { name = "pytest" },
     { name = "pytest-cov" },
-    { name = "sentry-devenv" },
     { name = "setuptools" },
     { name = "time-machine" },
     { name = "types-protobuf" },
@@ -864,7 +848,6 @@ dev = [
     { name = "prek", specifier = ">=0.5.10" },
     { name = "pytest", specifier = ">=8.3.3" },
     { name = "pytest-cov", specifier = ">=4.0.0" },
-    { name = "sentry-devenv", specifier = ">=1.22.2" },
     { name = "setuptools", specifier = ">=80.10.2" },
     { name = "time-machine", specifier = ">=2.16.0" },
     { name = "types-protobuf", specifier = ">=5.27.0.20240626,<6.0.0" },
@@ -887,7 +870,6 @@ dev = [
     { name = "psycopg2-binary" },
     { name = "pytest" },
     { name = "pyyaml" },
-    { name = "sentry-devenv" },
     { name = "sentry-protos" },
     { name = "types-protobuf" },
     { name = "types-pyyaml" },
@@ -907,7 +889,6 @@ dev = [
     { name = "psycopg2-binary", specifier = ">=2.9" },
     { name = "pytest", specifier = ">=8.3.3" },
     { name = "pyyaml", specifier = ">=6.0.2" },
-    { name = "sentry-devenv", specifier = ">=1.22.2" },
     { name = "sentry-protos", specifier = ">=0.15.0" },
     { name = "types-protobuf", specifier = ">=5.27.0.20240626,<6.0.0" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20241230" },

@@ -43,8 +43,8 @@ The resulting binary ends up in `target/release/` along with debug information f
 To build `taskbroker` we require the latest stable Rust and `protoc`. The root of the repository
 contains a `Makefile` with frequently run development commands:
 
-- `devenv sync` Run setup tasks to create and configure your development
-  environment.
+- `make setup` Install the Rust toolchain, Python tools and git hooks. Run
+  `brew bundle` and `direnv allow` first.
 - `make unit-test` Run rust tests.
 - `make integration-test` Run end to end tests.
 - `make format` Format rust code with `cargo fmt` and `cargo clippy`.
