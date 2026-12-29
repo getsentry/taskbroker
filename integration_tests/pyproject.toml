@@ -9,7 +9,6 @@ dev = [
     "devservices>=1.6.1",
     "prek>=0.5.10",
     "pytest>=8.3.3",
-    "sentry-devenv>=1.22.2",
     "confluent_kafka>=2.3.0",
     "grpcio>=1.67.0",
     "orjson>=3.10.10",
